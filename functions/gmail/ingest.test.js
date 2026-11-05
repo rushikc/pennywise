@@ -5,7 +5,13 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 const {describe, it} = require('node:test');
 const assert = require('node:assert/strict');
-const {processConnectedUser, saveParsedExpense, ingestDocPaths, processedIdPath} = require('./ingest');
+const {
+  processConnectedUser,
+  parseAndSaveMessage,
+  saveParsedExpense,
+  ingestDocPaths,
+  processedIdPath,
+} = require('./ingest');
 
 function assertEvenDocPath(path) {
   const parts = String(path).split('/').filter(Boolean);
@@ -679,5 +685,110 @@ describe('processConnectedUser fetch errors', () => {
     assert.equal(urls.some((href) => href.includes('format=full')), false);
     assert.equal(urls.some((href) => href.includes('format=metadata')), false);
     assert.equal(db.docs.get('users/u1/private/gmail').historyId, '6');
+  });
+});
+
+function hdfcUpiMaskedMessage(id) {
+  return {
+    id,
+    snippet: 'Your UPI transaction has been debited',
+    payload: {
+      headers: [{name: 'Subject', value: 'HDFC Bank alert'}],
+      body: {
+        data: Buffer.from(
+          'Your UPI transaction from HDFC Bank Ref 998877 Rs.250.00 has been ' +
+          'debited from VPA (JOHN DOE) ****1234@ybl on 01-01-26',
+        ).toString('base64url'),
+      },
+    },
+  };
+}
+
+function hdfcUnparsedMessage(id) {
+  return {
+    id,
+    snippet: 'HDFC Bank notice',
+    payload: {
+      headers: [{name: 'Subject', value: 'HDFC Bank alert'}],
+      body: {
+        data: Buffer.from('HDFC Bank recorded a merchant settlement for ACME STORE').toString('base64url'),
+      },
+    },
+  };
+}
+
+describe('parseAndSaveMessage vendor normalisation', () => {
+  const banks = [{displayName: 'HDFC', matchStrings: ['HDFC Bank']}];
+
+  it('stores a normalised HDFC UPI vendor, vendorRaw, parseSource, and a name-tier tag', async () => {
+    const db = collectionStore();
+    const result = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcUpiMaskedMessage('upi-1'),
+      banks,
+      vendorTags: [{vendor: 'JOHN DOE JOHNDOE12@okaxis', tag: 'food'}],
+      geminiKey: '',
+      fetchImpl: async () => {
+        throw new Error('gemini should not run');
+      },
+      nowMs: 100,
+    });
+    assert.equal(result.created, true);
+    assert.equal(result.parser, 'regex');
+    assert.equal(result.tagTier, 'name');
+    const expense = db.docs.get('users/u1/expense/upi-1');
+    assert.equal(expense.vendor, 'JOHN DOE ****1234@YBL');
+    assert.equal(expense.vendorRaw, '(JOHN DOE) ****1234@ybl');
+    assert.equal(expense.parseSource, 'regex');
+    assert.deepEqual(expense.tags, ['food']);
+  });
+
+  it('stores parseSource gemini when regex misses', async () => {
+    const db = collectionStore();
+    const result = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcUnparsedMessage('g-1'),
+      banks,
+      vendorTags: [],
+      geminiKey: 'k',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {parts: [{text: JSON.stringify({
+              cost: 50, costType: 'debit', vendor: 'ACME STORE (UPI: x@bank)', type: 'upi',
+            })}]},
+          }],
+        }),
+      }),
+      nowMs: 100,
+    });
+    assert.equal(result.created, true);
+    assert.equal(result.parser, 'gemini');
+    const expense = db.docs.get('users/u1/expense/g-1');
+    assert.equal(expense.parseSource, 'gemini');
+    assert.equal(expense.vendor, 'ACME STORE X@BANK');
+    assert.equal(expense.vendorRaw, 'ACME STORE (UPI: x@bank)');
+  });
+
+  it('counts a Gemini 429 as unparsed with no doc', async () => {
+    const db = collectionStore();
+    const result = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcUnparsedMessage('g-429'),
+      banks,
+      vendorTags: [],
+      geminiKey: 'k',
+      fetchImpl: async () => ({ok: false, status: 429, json: async () => ({})}),
+      nowMs: 100,
+    });
+    assert.equal(result.created, undefined);
+    assert.equal(result.reason, 'unparsed');
+    assert.equal(result.geminiError, '429');
+    assert.equal(db.docs.has('users/u1/expense/g-429'), false);
   });
 });
