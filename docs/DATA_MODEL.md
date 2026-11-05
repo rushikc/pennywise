@@ -10,6 +10,9 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 | `tag` | `string \| null` (deprecated) | Mirror of `tags[0] ?? null`. Always write it until a later release removes it. Old clients still call `expense.tag.toLowerCase()`. |
 | `description` | `string` optional | Trimmed, max 280 characters. **Omit the field** when empty; never store `""`. |
 | `enrichedAt` | `number` optional | Epoch ms set by the external local enrichment process. The app only displays and preserves it. |
+| `vendorRaw` | `string` optional | Original parser vendor when it differs from the stored canonical `vendor`. Never overwritten once set. |
+| `parseSource` | `'regex' \| 'gemini'` optional | Which parser created the expense. Ingest only; omitted on manual and imported rows. |
+| `tagSource` | `string` optional | Set by the retag maintenance script as `vendorTag:<tier>`. Live ingest does not write this field. |
 
 `costType` is typed as `'credit' | 'debit'` in the app. Prepared import data also uses `'payment'` on some rows; that is out of scope for this schema.
 
@@ -43,6 +46,17 @@ Deleting a tag in Settings moves the stored spelling to `legacyTagList` (suggest
 
 `extraTags?: string[]` on VendorTag is a **future** extension. Do not implement it yet. Extra tags are per-expense context from the local process.
 
+Ingest and the retag script match a canonical vendor against `users/{uid}/vendorTag` in four tiers. The first tier that yields **exactly one distinct tag** wins. Several keys with the same tag still count as one. If a tier yields more than one tag, matching stops (no guess, no fall-through) and the expense stays untagged.
+
+1. **exact** — canonical strings are equal.
+2. **upi** — full UPI ids are equal.
+3. **name** — name parts are equal, or the vendorTag key is that bare name.
+4. **masked** — masked last-4 plus handle matches exactly one vendorTag VPA that ends in those digits with the same handle.
+
+Gemini is never used for tagging. Extra tags and descriptions stay with the external local enrichment process.
+
+Stored vendors are normalised (brackets and `UPI:` labels stripped, name then id, uppercase, max 100 characters). See [`functions/src/parse/vendorKey.ts`](../functions/src/parse/vendorKey.ts).
+
 ## Budgets
 
 `Budget.tagList` matches **primary tags** only, including legacy names. `'All'` is special and includes every debit.
@@ -66,6 +80,22 @@ A separate local worker (not in this repo) may add extras and descriptions. The 
 - Idempotency and rate-limit docs live at `users/{uid}/private/api/*` (clients cannot read or write `private/**`).
 
 Gmail ingest and Gemini must **not** produce extra tags or descriptions. Ingest writes `tags: [primary]` or `[]` plus the mirror.
+
+## Vendor maintenance scripts
+
+Dry-run first. `--apply` writes. `--email` is required. `--since YYYY-MM-DD` (IST calendar day) is optional. Project id comes from `.env`; never pass it on the command line. Both scripts need `npm run build --prefix functions` so they can load the compiled parser. `--apply` writes a JSON undo log under `temp/` (gitignored).
+
+```text
+node scripts/maintenance/normalizeVendors.js --email <your-email>
+node scripts/maintenance/normalizeVendors.js --email <your-email> --apply
+
+node scripts/maintenance/retagUntagged.js --email <your-email>
+node scripts/maintenance/retagUntagged.js --email <your-email> --apply
+```
+
+`normalizeVendors.js` rewrites `vendor` when `normalizeVendor` changes it, sets `vendorRaw` only if that field is absent, and bumps `modifiedDate`. It never touches tags, cost, or date.
+
+`retagUntagged.js` only considers expenses with empty or missing `tags` and `tag: null`. A unique tier match sets `tags`, `tag`, `modifiedDate`, and `tagSource: 'vendorTag:<tier>'`. Already-tagged and ambiguous docs are skipped.
 
 ## Deprecated `tag` mirror
 

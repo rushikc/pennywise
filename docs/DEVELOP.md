@@ -37,9 +37,9 @@ First, complete the setup instructions in the [Setup Documentation](SETUP.md).
 | `GOOGLE_OAUTH_CLIENT_ID` | `functions/index.js` (`defineString`) | unset; functions fail closed when the param is missing | you, in `functions/.env` |
 | `PENNYWISE_API_OWNER_EMAIL` | `functions/index.js` (`defineString`), for the unreleased `pennywiseApi` export | unset | you, in `functions/.env` |
 | `PENNYWISE_BACKUP_DIR` | `scripts/backup/backupFirestore.js` | `backups/<timestamp>/` under the repo root | you, optional |
-| `FIRESTORE_EMULATOR_HOST` | `scripts/migrate/importToFirestore.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts`, `functions/gmail/ingest.emulator.test.js` | unset (talk to live Firestore) | the emulator, Playwright, or `npm run test:e2e:seed` (`127.0.0.1:8080`) |
-| `FIREBASE_AUTH_EMULATOR_HOST` | `scripts/migrate/importToFirestore.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts` | unset | the emulator, Playwright, or `npm run test:e2e:seed` (`127.0.0.1:9099`) |
-| `GCLOUD_PROJECT` | `functions/index.js`, `scripts/migrate/importToFirestore.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts`, `functions/gmail/ingest.emulator.test.js` | on Cloud Functions, the runtime; locally unset unless a script sets `demo-pennywise` | Cloud Functions, Playwright, or the seed script |
+| `FIRESTORE_EMULATOR_HOST` | `scripts/migrate/importToFirestore.js`, `scripts/maintenance/lib.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts`, `functions/gmail/ingest.emulator.test.js` | unset (talk to live Firestore) | the emulator, Playwright, or `npm run test:e2e:seed` (`127.0.0.1:8080`) |
+| `FIREBASE_AUTH_EMULATOR_HOST` | `scripts/migrate/importToFirestore.js`, `scripts/maintenance/lib.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts` | unset | the emulator, Playwright, or `npm run test:e2e:seed` (`127.0.0.1:9099`) |
+| `GCLOUD_PROJECT` | `functions/index.js`, `scripts/migrate/importToFirestore.js`, `scripts/maintenance/lib.js`, `tests/fixtures/seedEmulator.ts`, `playwright.config.ts`, `functions/gmail/ingest.emulator.test.js` | on Cloud Functions, the runtime; locally unset unless a script sets `demo-pennywise` | Cloud Functions, Playwright, or the seed script |
 | `GCP_PROJECT` | `functions/index.js`, fallback after `GCLOUD_PROJECT` | unset | the Cloud Functions runtime |
 | `FIREBASE_CONFIG` | `functions/index.js` | unset locally | the Cloud Functions runtime |
 | `E2E_SKIP_POPUP` | `tests/e2e/auth.spec.ts` | unset (the popup test runs) | you, set to `1` to skip it offline |
@@ -84,6 +84,7 @@ Without a signed-in, allowlisted account the app runs in **demo mode** on the mo
 | Firestore security rules (starts the Firestore emulator) | `npm run test:rules` |
 | Migration script unit tests | `npm run test:migrate` |
 | Tag migration against the Firestore emulator | `npm run test:migrate:emulator` |
+| Vendor maintenance scripts against the Firestore emulator | `npm run test:maintenance:emulator` |
 | Playwright e2e (slow; installs browsers once with `npx playwright install chromium`) | `npm run test:e2e` |
 | Seed the e2e emulator data | `npm run test:e2e:seed` |
 | Leave the e2e emulators running | `npm run test:e2e:emulators` |

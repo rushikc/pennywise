@@ -187,6 +187,7 @@ pennywise/
 │   ├── demo/               # Synthetic demo data generator
 │   ├── export/             # Legacy (pre-users/{uid}) top-level collection export
 │   ├── lib/                # Shared JSON helpers for backup and migrate
+│   ├── maintenance/        # Vendor normalisation and untagged retag (dry-run first)
 │   └── migrate/            # User move, tags-v1 migration, and import
 ├── docs/                   # Guides, ADRs, and screenshots (docs/assets is not in the build)
 ├── tests/
