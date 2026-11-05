@@ -86,6 +86,16 @@ async function handleGmailPush({
     processed: result.processed,
     created: result.created,
     durationMs: Date.now() - started,
+    regex: result.regex,
+    gemini: result.gemini,
+    unparsed: result.unparsed,
+    skippedBank: result.skippedBank,
+    existing: result.existing,
+    tagged: result.tagged,
+    untagged: result.untagged,
+    tagTier: result.tagTier,
+    ambiguous: result.ambiguous,
+    geminiErrors: result.geminiErrors,
   }));
   return result;
 }

@@ -17,6 +17,7 @@ export async function callGemini(
   subject: string,
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
+  onStatus?: (status: string) => void,
 ): Promise<unknown> {
   const url =
     'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent';
@@ -28,15 +29,26 @@ export async function callGemini(
     contents: [{parts: [{text: prompt}]}],
     generation_config: {response_mime_type: 'application/json'},
   };
-  const response = await fetchImpl(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify(payload),
-  });
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    if (onStatus) {
+      onStatus('network');
+    }
+    throw error;
+  }
   if (!response.ok) {
+    if (onStatus) {
+      onStatus(String(response.status));
+    }
     return null;
   }
   const json = await response.json() as {
@@ -49,6 +61,9 @@ export async function callGemini(
   try {
     return JSON.parse(resultText);
   } catch {
+    if (onStatus) {
+      onStatus('badJson');
+    }
     return null;
   }
 }
@@ -58,8 +73,9 @@ export async function parseExpenseWithGemini(
   subject: string,
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
+  onStatus?: (status: string) => void,
 ) {
-  const first = await callGemini(text, subject, apiKey, fetchImpl);
+  const first = await callGemini(text, subject, apiKey, fetchImpl, onStatus);
   if (first === null) {
     return null;
   }
@@ -67,6 +83,6 @@ export async function parseExpenseWithGemini(
   if (validated) {
     return validated;
   }
-  const second = await callGemini(text, subject, apiKey, fetchImpl);
+  const second = await callGemini(text, subject, apiKey, fetchImpl, onStatus);
   return validateExpense(second, text, subject, apiKey);
 }

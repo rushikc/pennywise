@@ -6,6 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  callGemini,
   canonicalizeVendor,
   extractEmailAddress,
   extractPlainTextFromHtml,
@@ -389,5 +390,40 @@ describe('mocked Gemini parse', () => {
   it('records a parse failure when Gemini errors', async () => {
     const parsed = await parseExpenseWithGemini('no bank markers', 'alert', 'key', geminiResponse('', false));
     assert.equal(parsed, null);
+  });
+});
+
+describe('callGemini status reporting', () => {
+  const body = {cost: 10, costType: 'debit', vendor: 'Shop', type: 'upi'};
+
+  function response(status: number, text: string, ok = status >= 200 && status < 300) {
+    return async () => ({
+      ok,
+      status,
+      json: async () => ({candidates: [{content: {parts: [{text}]}}]}),
+    });
+  }
+
+  it('returns the parsed body on OK and reports no status', async () => {
+    const statuses: string[] = [];
+    const value = await callGemini('t', 's', 'k', response(200, JSON.stringify(body)), (s) => statuses.push(s));
+    assert.deepEqual(value, body);
+    assert.deepEqual(statuses, []);
+  });
+
+  it('returns null for 429, 403 and 500 and reports the status', async () => {
+    for (const status of [429, 403, 500]) {
+      const statuses: string[] = [];
+      const value = await callGemini('t', 's', 'k', response(status, '', false), (s) => statuses.push(s));
+      assert.equal(value, null);
+      assert.deepEqual(statuses, [String(status)]);
+    }
+  });
+
+  it('returns null for bad JSON and reports badJson', async () => {
+    const statuses: string[] = [];
+    const value = await callGemini('t', 's', 'k', response(200, '{bad'), (s) => statuses.push(s));
+    assert.equal(value, null);
+    assert.deepEqual(statuses, ['badJson']);
   });
 });

@@ -222,13 +222,34 @@ describe('handleGmailPush', () => {
       historyId: '6',
       history: [{messagesAdded: [{message: {id: 'msg-1'}}]}],
     })};
-    const first = await handleGmailPush({
-      ...base,
-      db,
-      fetchImpl: gmailFetch(added),
-      message: pushData({emailAddress: 'owner@example.com', historyId: '6'}),
-    });
+    const logs = [];
+    const origLog = console.log;
+    console.log = (line) => {
+      logs.push(String(line));
+    };
+    let first;
+    try {
+      first = await handleGmailPush({
+        ...base,
+        db,
+        fetchImpl: gmailFetch(added),
+        message: pushData({emailAddress: 'owner@example.com', historyId: '6'}),
+      });
+    } finally {
+      console.log = origLog;
+    }
     assert.equal(first.created, 1);
+    const pushLog = logs.map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    }).find((row) => row && row.event === 'gmail_push');
+    assert.equal(pushLog.regex, 1);
+    assert.equal(pushLog.tagged, 0);
+    assert.equal(pushLog.untagged, 1);
+    assert.equal(pushLog.geminiErrors && typeof pushLog.geminiErrors, 'object');
     assert.ok(db.docs.has('users/u1/private/gmail/processedIds/msg-1'));
     const summary = await runHourlySweep({
       ...base,
