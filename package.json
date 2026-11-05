@@ -83,7 +83,7 @@
     "test:coverage": "vitest run --coverage",
     "test:rules": "firebase emulators:exec --only firestore --project demo-pennywise \"node --test tests/emulator/firestore.rules.test.js\"",
     "test:api:emulator": "firebase emulators:exec --only firestore,auth --project demo-pennywise \"npm run build --prefix functions && node --test functions/api/api.emulator.test.js functions/gmail/ingest.emulator.test.js\"",
-    "test:migrate": "node --test scripts/migrate/*.test.js scripts/backup/*.test.js",
+    "test:migrate": "node --test scripts/migrate/*.test.js scripts/backup/*.test.js scripts/maintenance/*.test.js",
     "test:migrate:emulator": "firebase emulators:exec --only firestore --project demo-pennywise \"node --test tests/emulator/migrateTagsFirestore.emulator.test.js\"",
     "test:maintenance:emulator": "npm run build --prefix functions && firebase emulators:exec --only firestore --project demo-pennywise \"node --test tests/emulator/vendorMaintenance.emulator.test.js\"",
     "backup": "node scripts/backup/backupFirestore.js",

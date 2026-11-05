@@ -21,7 +21,8 @@ function planNormalize(expenses, parse, nowMs) {
   for (const expense of expenses) {
     const current = expense.vendor == null ? '' : String(expense.vendor);
     const next = parse.normalizeVendor(current);
-    if (current === next) {
+    // Skip case/whitespace-only differences: only structural fixes (brackets, UPI labels, id order) are worth a write.
+    if (current === next || current.trim().replace(/\s+/g, ' ').toUpperCase() === next) {
       continue;
     }
     const patch = {vendor: next};
