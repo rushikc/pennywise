@@ -45,9 +45,9 @@ test.describe('budgets', () => {
     await expect(budgetCard(page, 'Food').getByTestId('spent-amount')).toHaveText(`Spent: ${rupees}`);
   });
 
-  test('creates, edits, and deletes a budget', async ({app: page}) => {
+  test('creates, edits, and deletes a budget', async ({app: page, isDesktop}) => {
     await page.goto('/budget');
-    await page.getByRole('button', {name: 'add'}).click();
+    await page.getByRole('button', {name: isDesktop ? 'Add budget' : 'add'}).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Budget Name').fill('Pets care');
     await dialog.getByLabel('Amount').fill('100');

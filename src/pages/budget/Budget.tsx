@@ -10,6 +10,7 @@ import {Box, Card, CardContent, Chip, Fab, IconButton, LinearProgress, Typograph
 import FilterListIcon from '@mui/icons-material/FilterList';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
+import {Button, ConfigProvider, Select} from 'antd';
 import dayjs from 'dayjs';
 import {AnimatePresence, motion} from 'framer-motion';
 import {selectExpense} from '../../store/expenseActions';
@@ -18,12 +19,15 @@ import Loading from '../../components/Loading';
 import EditBudget from './EditBudget';
 import './Budget.scss';
 import {useCloseOnOutsideClick} from '../../hooks/useCloseOnOutsideClick';
+import {useIsDesktop} from '../../hooks/useIsDesktop';
+import {brand, desktop, phone} from '../../styles/designTokens';
 import {calculateBudgetProgress, filterExpensesByMonth} from './budgetMath';
 
 
 const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
 
   const {expenseList, budgetList, isAppLoading} = useSelector(selectExpense);
+  const isDesktop = useIsDesktop();
   const [selectedMonth, setSelectedMonth] = useState<MonthYear | null>(null);
   const [budgetProgress, setBudgetProgress] = useState<BudgetProgress[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -130,6 +134,13 @@ const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
     setEditBudgetOpen(true);
   };
 
+  const openAddBudget = () => {
+    setSelectedBudget(null);
+    setEditBudgetOpen(true);
+  };
+
+  const monthOptions = generateMonthOptions();
+
   // Handle budget update/delete callbacks
   const handleBudgetUpdated = () => {
     // The store has already been updated by the EditBudget component
@@ -169,11 +180,42 @@ const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
   }
 
   return (
-    <Container maxWidth="sm" className="budget-container">
+    <Container
+      maxWidth={isDesktop ? false : 'sm'}
+      className={`budget-container${isDesktop ? ' budget-container--desktop' : ''}`}
+    >
       <div className="page-header">
         <Typography variant="h5" fontWeight="bold">
           Budget Overview
         </Typography>
+        {isDesktop && (
+          <ConfigProvider theme={{
+            token: {
+              colorPrimary: brand.primary,
+              borderRadius: phone.radius.md,
+              fontSize: desktop.fontSize.body,
+              controlHeight: desktop.controlHeight,
+            },
+          }}>
+            <div className="budget-toolbar">
+              <Select
+                aria-label="Month"
+                data-testid="budget-month"
+                value={selectedMonth?.value}
+                options={monthOptions.map((option) => ({value: option.value, label: option.label}))}
+                onChange={(value) => {
+                  const option = monthOptions.find((item) => item.value === value);
+                  if (option) {
+                    setSelectedMonth(option);
+                  }
+                }}
+              />
+              <Button type="primary" onClick={openAddBudget}>
+                Add budget
+              </Button>
+            </div>
+          </ConfigProvider>
+        )}
       </div>
 
       {/* Budget Cards */}
@@ -316,42 +358,40 @@ const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
         </div>
       )}
 
-      {/* Filter button container at bottom */}
-      <div className="buttons-container">
-        <div className="filter-button" onClick={toggleFilters} ref={filterButtonRef}>
-          <Chip
-            icon={<FilterListIcon/>}
-            label={selectedMonth ? selectedMonth.label : 'Select Month'}
-            color="primary"
-            clickable
+      {!isDesktop && (
+        <>
+          <div className="buttons-container">
+            <div className="filter-button" onClick={toggleFilters} ref={filterButtonRef}>
+              <Chip
+                icon={<FilterListIcon/>}
+                label={selectedMonth ? selectedMonth.label : 'Select Month'}
+                color="primary"
+                clickable
+              />
+            </div>
+          </div>
+
+          <div className="add-budget-button">
+            <Fab
+              color="primary"
+              aria-label="add"
+              onClick={openAddBudget}
+            >
+              <AddIcon/>
+            </Fab>
+          </div>
+
+          <FilterPanel
+            show={showFilters}
+            onClose={() => setShowFilters(false)}
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+            onMonthChange={handleMonthSelect}
+            onYearSegmentChange={handleYearSegmentChange}
+            panelRef={filterPanelRef}
           />
-        </div>
-      </div>
-
-      {/* Add Budget button - Positioned independently at bottom right */}
-      <div className="add-budget-button">
-        <Fab
-          color="primary"
-          aria-label="add"
-          onClick={() => {
-            setSelectedBudget(null);
-            setEditBudgetOpen(true);
-          }}
-        >
-          <AddIcon/>
-        </Fab>
-      </div>
-
-      {/* Filter panel */}
-      <FilterPanel
-        show={showFilters}
-        onClose={() => setShowFilters(false)}
-        selectedMonth={selectedMonth}
-        selectedYear={selectedYear}
-        onMonthChange={handleMonthSelect}
-        onYearSegmentChange={handleYearSegmentChange}
-        panelRef={filterPanelRef}
-      />
+        </>
+      )}
 
       {/* Edit Budget Modal - Pass selectedBudget to EditBudget component */}
       <EditBudget

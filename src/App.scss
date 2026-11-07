@@ -76,8 +76,7 @@ $purple-light: var(--accent-purple);
 }
 
 @media (min-width: 800px) {
-  .app-shell .buttons-container,
-  .app-shell .budget-container .buttons-container {
+  .app-shell .buttons-container {
     left: calc(var(--side-nav-width) + (100vw - var(--side-nav-width) - var(--home-dash-width)) / 2);
     bottom: var(--space-lg);
   }
@@ -94,11 +93,6 @@ $purple-light: var(--accent-purple);
   .app-shell .version-display {
     bottom: var(--space-lg);
     left: calc(var(--side-nav-width) + (100vw - var(--side-nav-width)) / 2);
-  }
-
-  .app-shell .budget-container .add-budget-button {
-    bottom: var(--space-xl);
-    right: var(--space-xl);
   }
 
   .app-shell .scroll-top-button {

@@ -380,3 +380,53 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     }
   }
 }
+
+.budget-container--desktop {
+  min-height: 100vh;
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-md);
+    flex-wrap: wrap;
+    padding-bottom: var(--space-lg);
+  }
+
+  .budget-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+
+  .budget-toolbar .ant-select {
+    min-width: 140px;
+  }
+
+  .budget-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--section-gap);
+
+    > * {
+      min-width: 0;
+      height: 100%;
+    }
+
+    .budget-card {
+      height: 100%;
+
+      .MuiCardContent-root {
+        padding: var(--card-padding);
+      }
+    }
+  }
+}
+
+@media (min-width: 1200px) {
+  .budget-container--desktop .budget-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
