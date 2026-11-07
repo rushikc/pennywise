@@ -55,6 +55,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({children}
       if (!cancelled) {
         setModeState(mode);
       }
+    }).catch(() => {
+      if (!cancelled) {
+        setModeState(currentUser ? 'live' : 'demo');
+      }
     });
     return () => {
       cancelled = true;

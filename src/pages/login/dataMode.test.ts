@@ -93,4 +93,13 @@ describe('dataMode', () => {
     expect(mockHandleApiError).not.toHaveBeenCalled();
     expect(mockShowAccessDeniedModal).not.toHaveBeenCalled();
   });
+
+  it('resolves to live when probing throws before the inner catch', async () => {
+    mockGetDoc.mockImplementation(() => {
+      throw new Error('unexpected probe failure');
+    });
+    const mode = await resolveModeForAuth({uid: 'user-1'});
+    expect(mode).toBe('live');
+    expect(getDataMode()).toBe('live');
+  });
 });

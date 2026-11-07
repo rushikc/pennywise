@@ -14,13 +14,14 @@ import DemoBanner from './components/DemoBanner';
 import ThemeManager from './components/ThemeManager';
 import AlertComponent from './components/Alert';
 import TagExpenses from './pages/home/home-views/TagExpenses';
-import {resetExpenseState, selectExpense} from './store/expenseActions';
+import {beginAppLoad, resetExpenseState, selectExpense} from './store/expenseActions';
 import {useSelector} from 'react-redux';
 import {AuthProvider, useAuth} from './pages/login/AuthContext';
 import {IS_DEMO_BUILD} from './utility/buildMode';
 import {loadInitialAppData} from './pages/dataValidations';
 import {routes} from './routes';
 import Loading from './components/Loading';
+import AppLoadError from './components/AppLoadError';
 import {useIsDesktop} from './hooks/useIsDesktop';
 import {createAppTheme} from './styles/appTheme';
 
@@ -38,7 +39,7 @@ function App() {
 
 const ThemedApp: React.FC = () => {
   const {currentUser, loading, dataMode} = useAuth();
-  const {appConfig, isTagModal, isAppLoading} = useSelector(selectExpense);
+  const {appConfig, isTagModal, isAppLoading, appLoadError} = useSelector(selectExpense);
   const theme = createAppTheme(appConfig.darkMode ? 'dark' : 'light');
 
   useEffect(() => {
@@ -61,6 +62,24 @@ const ThemedApp: React.FC = () => {
       <ThemeProvider theme={theme}>
         <CssBaseline/>
         <Loading/>
+      </ThemeProvider>
+    );
+  }
+
+  if (appLoadError) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline/>
+        <AppLoadError
+          message={appLoadError}
+          onRetry={() => {
+            beginAppLoad();
+            if (dataMode === 'live') {
+              FinanceIndexDB.initDB();
+            }
+            void loadInitialAppData();
+          }}
+        />
       </ThemeProvider>
     );
   }

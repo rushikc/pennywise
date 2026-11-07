@@ -40,3 +40,5 @@ export const addBudget = (budget: Budget) => store.dispatch(expenseSlice.actions
 export const updateBudget = (budget: Budget) => store.dispatch(expenseSlice.actions.updateBudget(budget));
 export const deleteBudget = (budgetId: string) => store.dispatch(expenseSlice.actions.deleteBudget(budgetId));
 export const resetExpenseState = () => store.dispatch(expenseSlice.actions.resetExpenseState());
+export const setAppLoadError = (message: string) => store.dispatch(expenseSlice.actions.setAppLoadError(message));
+export const beginAppLoad = () => store.dispatch(expenseSlice.actions.beginAppLoad());

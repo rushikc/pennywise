@@ -11,6 +11,7 @@ import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import App from './App';
 import {store} from './store/store';
+import {expenseSlice} from './store/expenseSlice';
 import {resetExpenseState} from './store/expenseActions';
 import {ErrorHandlers} from './components/ErrorHandlers';
 import {setDataMode} from './pages/login/dataMode';
@@ -71,17 +72,21 @@ jest.mock('./pages/login/dataMode', () => {
   };
 });
 
+const {mockLoadInitialAppData} = vi.hoisted(() => ({mockLoadInitialAppData: vi.fn()}));
+
 jest.mock('./pages/dataValidations', async () => {
   const {store: appStore} = await import('./store/store');
   const {expenseSlice: slice} = await import('./store/expenseSlice');
+  const succeed = () => {
+    appStore.dispatch(slice.actions.setExpenseState({
+      expenseList: [],
+      vendorTagList: [],
+      darkMode: false,
+    }));
+  };
+  mockLoadInitialAppData.mockImplementation(succeed);
   return {
-    loadInitialAppData: () => {
-      appStore.dispatch(slice.actions.setExpenseState({
-        expenseList: [],
-        vendorTagList: [],
-        darkMode: false,
-      }));
-    },
+    loadInitialAppData: (...args: unknown[]) => mockLoadInitialAppData(...args),
   };
 });
 
@@ -200,6 +205,14 @@ describe('App demo mode', () => {
     mockAuthState.loading = false;
     mockAuthState.dataMode = 'demo';
     mockClearIndexedDBData.mockClear();
+    mockLoadInitialAppData.mockReset();
+    mockLoadInitialAppData.mockImplementation(() => {
+      store.dispatch(expenseSlice.actions.setExpenseState({
+        expenseList: [],
+        vendorTagList: [],
+        darkMode: false,
+      }));
+    });
     resetExpenseState();
     setDataMode('demo');
   });
@@ -246,6 +259,27 @@ describe('App demo mode', () => {
     });
     expect(await screen.findByText('You\'re viewing demo data.')).toBeInTheDocument();
     expect(await screen.findByText('Home page')).toBeInTheDocument();
+  });
+
+  it('shows a retryable error when the initial load fails', async () => {
+    mockLoadInitialAppData.mockImplementation(() => {
+      store.dispatch(expenseSlice.actions.setAppLoadError('IndexedDB failed'));
+    });
+    renderApp('/home');
+    expect(await screen.findByText('Couldn\'t load your expenses')).toBeInTheDocument();
+    expect(screen.getByText('IndexedDB failed')).toBeInTheDocument();
+    expect(screen.queryByText('Home page')).not.toBeInTheDocument();
+
+    mockLoadInitialAppData.mockImplementation(() => {
+      store.dispatch(expenseSlice.actions.setExpenseState({
+        expenseList: [],
+        vendorTagList: [],
+        darkMode: false,
+      }));
+    });
+    await userEvent.click(screen.getByText('Try again'));
+    expect(await screen.findByText('Home page')).toBeInTheDocument();
+    expect(screen.queryByText('Couldn\'t load your expenses')).not.toBeInTheDocument();
   });
 
   it('never shows the access denied modal in demo mode', async () => {

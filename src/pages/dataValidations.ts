@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import {getDateMonth, sortByKey} from '../utility/utility';
 import {ExpenseAPI} from '../api/ExpenseAPI';
 import {getDataMode} from './login/dataMode';
-import {setBudgetList, setExpenseState, setTagConfig} from '../store/expenseActions';
+import {setAppLoadError, setBudgetList, setExpenseState, setTagConfig} from '../store/expenseActions';
 import {displayTag, groupKey, primaryTag, readTags, tagListStatus} from '../domain/tags';
 
 // Define date range options
@@ -23,10 +23,6 @@ export type CalculationOption = 'average' | 'median';
 export const loadInitialAppData = async (overrideLastDate?: number) => {
   void ExpenseAPI.processData();
 
-  if (getDataMode() === 'live') {
-    await ExpenseAPI.resetSyncWatermarksIfNeeded();
-  }
-
   const applyResults = (
     vendorTagResult: VendorTag[],
     expenseResult: Expense[],
@@ -41,6 +37,10 @@ export const loadInitialAppData = async (overrideLastDate?: number) => {
   };
 
   try {
+    if (getDataMode() === 'live') {
+      await ExpenseAPI.resetSyncWatermarksIfNeeded();
+    }
+
     if (overrideLastDate !== undefined) {
       const expenseResult = await ExpenseAPI.getExpenseList(overrideLastDate);
       const [vendorTagResult, budgetResult, tagConfig, darkMode] = await Promise.all([
@@ -61,8 +61,11 @@ export const loadInitialAppData = async (overrideLastDate?: number) => {
       ExpenseAPI.getDarkModeConfig(),
     ]);
     applyResults(vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode);
-  } catch (res1) {
-    alert(res1);
+  } catch (error) {
+    const message = error instanceof Error && error.message
+      ? error.message
+      : 'Unable to load your expenses.';
+    setAppLoadError(message);
   }
 };
 

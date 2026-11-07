@@ -18,6 +18,7 @@ interface InitialState {
   bankConfig: BankConfig,
   appConfig: AppConfig,
   isAppLoading: boolean,
+  appLoadError: string | null,
   isTagModal: boolean,
   tagList: string[],
   legacyTagList: string[],
@@ -30,6 +31,7 @@ const initialState: InitialState = {
   expense: null,
   vendorTagList: [],
   isAppLoading: true,
+  appLoadError: null,
   appConfig: {
     darkMode: false
   },
@@ -114,6 +116,7 @@ export const expenseSlice = createSlice({
       state.vendorTagList = action.payload.vendorTagList;
       state.appConfig.darkMode = action.payload.darkMode;
       state.isAppLoading = false;
+      state.appLoadError = null;
     },
 
 
@@ -206,6 +209,16 @@ export const expenseSlice = createSlice({
 
     deleteBudget: (state, action: PayloadAction<string>) => {
       state.budgetList = state.budgetList.filter(budget => budget.id !== action.payload);
+    },
+
+    setAppLoadError: (state, action: PayloadAction<string>) => {
+      state.appLoadError = action.payload;
+      state.isAppLoading = false;
+    },
+
+    beginAppLoad: (state) => {
+      state.isAppLoading = true;
+      state.appLoadError = null;
     },
 
     resetExpenseState: () => initialState,

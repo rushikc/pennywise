@@ -57,12 +57,21 @@ export const probeFirestoreAccess = async (uid: string): Promise<'demo' | 'live'
 export const resolveModeForAuth = async (
   user: {uid: string} | null,
 ): Promise<'demo' | 'live'> => {
-  if (__DEMO_BUILD__ || IS_DEMO_BUILD || !user) {
-    setDataMode('demo');
-    return 'demo';
+  try {
+    if (__DEMO_BUILD__ || IS_DEMO_BUILD || !user) {
+      setDataMode('demo');
+      return 'demo';
+    }
+    setDataMode('checking');
+    const mode = await probeFirestoreAccess(user.uid);
+    setDataMode(mode);
+    return mode;
+  } catch {
+    if (__DEMO_BUILD__ || IS_DEMO_BUILD || !user) {
+      setDataMode('demo');
+      return 'demo';
+    }
+    setDataMode('live');
+    return 'live';
   }
-  setDataMode('checking');
-  const mode = await probeFirestoreAccess(user.uid);
-  setDataMode(mode);
-  return mode;
 };
