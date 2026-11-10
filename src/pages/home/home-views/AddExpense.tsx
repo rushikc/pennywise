@@ -26,6 +26,8 @@ import {v4 as uuidv4} from 'uuid';
 import {extraTags, normalizeDescription, normalizeTags, withTags} from '../../../domain/tags';
 import {useIsDesktop} from '../../../hooks/useIsDesktop';
 import {TagEditorFields} from './TagEditorFields';
+import PaymentSourceSelect from '../../../components/PaymentSourceSelect';
+import {PaymentSource} from '../../../Types';
 
 interface AddExpenseModalProps {
   open: boolean;
@@ -43,7 +45,8 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
   const [saving, setSaving] = useState(false);
   const isDesktop = useIsDesktop();
 
-  const {tagList, legacyTagList, expenseList} = useSelector(selectExpense);
+  const {tagList, legacyTagList, expenseList, paymentSources} = useSelector(selectExpense);
+  const [paidFrom, setPaidFrom] = useState<PaymentSource | undefined>();
 
   useEffect(() => {
     if (open) {
@@ -52,6 +55,7 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
       setDescription('');
       setNoteOpen(false);
       setCost('');
+      setPaidFrom(undefined);
       setPrimaryError('');
       setSaving(false);
     }
@@ -92,6 +96,9 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
     }, tags);
     if (note) {
       newExpense.description = note;
+    }
+    if (paidFrom) {
+      newExpense.paymentSource = paidFrom;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       createTimedAlert({type: 'error', message: OFFLINE_SAVE_MESSAGE});
@@ -171,6 +178,13 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
               onDescriptionChange={setDescription}
               onNoteOpen={() => setNoteOpen(true)}
             />
+            {paymentSources.length > 0 && (
+              <PaymentSourceSelect
+                catalog={paymentSources}
+                value={paidFrom}
+                onChange={(source) => setPaidFrom(source ?? undefined)}
+              />
+            )}
             {primaryError && (
               <Alert
                 severity="error"

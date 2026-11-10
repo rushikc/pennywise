@@ -41,6 +41,7 @@ describe('Settings demo build', () => {
     );
     expect(screen.getByText('Demo build: data resets on reload')).toBeInTheDocument();
     expect(screen.queryByText('Sign Out')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign In')).not.toBeInTheDocument();
     expect(screen.getByText('Tags')).toBeInTheDocument();
   });
 });

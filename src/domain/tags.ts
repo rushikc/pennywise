@@ -4,6 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {Expense} from '../Types';
+import {normalizePaymentSource} from './paymentSource';
 
 export const TAG_LIMITS = {
   maxTags: 8,
@@ -146,7 +147,16 @@ export function withTags<T extends Partial<Expense>>(
 }
 
 export function adaptExpense<T extends Partial<Expense>>(expense: T): T {
-  return withTags(expense, readTags(expense));
+  const next = withTags(expense, readTags(expense));
+  if (next.paymentSource !== undefined) {
+    const normalized = normalizePaymentSource(next.paymentSource);
+    if (normalized) {
+      next.paymentSource = normalized;
+    } else {
+      delete next.paymentSource;
+    }
+  }
+  return next;
 }
 
 export function normalizeDescription(value: unknown): string | undefined {
@@ -246,6 +256,7 @@ export type ExpenseEdit = {
     dupeStatus?: Expense['dupeStatus'] | null;
     dupeRule?: string | null;
   };
+  paymentSource?: Expense['paymentSource'] | null;
 };
 
 export function applyExpenseEdit<T extends Partial<Expense>>(
@@ -309,6 +320,22 @@ export function applyExpenseEdit<T extends Partial<Expense>>(
   if (edit.operation !== undefined) {
     next.operation = edit.operation;
     patch.operation = edit.operation;
+  }
+
+  if (edit.paymentSource !== undefined) {
+    if (edit.paymentSource === null) {
+      delete next.paymentSource;
+      patch.paymentSource = null;
+    } else {
+      const normalized = normalizePaymentSource(edit.paymentSource);
+      if (normalized && (normalized.kind !== 'unknown' || normalized.last4)) {
+        next.paymentSource = normalized;
+        patch.paymentSource = normalized;
+      } else {
+        delete next.paymentSource;
+        patch.paymentSource = null;
+      }
+    }
   }
 
   if (edit.dupe) {

@@ -32,8 +32,16 @@ service cloud.firestore {
         || (data.description is string && data.description.size() <= 280);
     }
 
+    function validPaymentSource(data) {
+      return !('paymentSource' in data)
+        || (data.paymentSource is map
+          && data.paymentSource.kind in ['credit_card', 'debit_card', 'bank_account', 'upi', 'wallet', 'unknown']
+          && (!('last4' in data.paymentSource)
+            || (data.paymentSource.last4 is string && data.paymentSource.last4.matches('^[0-9]{4}$'))));
+    }
+
     function validExpense(data) {
-      return validExpenseTags(data) && validExpenseDescription(data);
+      return validExpenseTags(data) && validExpenseDescription(data) && validPaymentSource(data);
     }
 
     match /users/{uid}/expense/{document} {

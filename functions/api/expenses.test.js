@@ -339,7 +339,8 @@ describe('listExpenses', () => {
     assert.deepEqual(listed.value.items.map((item) => item.id), ['a', 'd']);
     const item = listed.value.items[0];
     assert.deepEqual(Object.keys(item).sort(), [
-      'cost', 'costType', 'date', 'description', 'enrichedAt', 'id', 'modifiedDate', 'tags', 'vendor',
+      'cost', 'costType', 'date', 'description', 'enrichedAt', 'id', 'modifiedDate', 'paymentSource',
+      'tags', 'vendor',
     ]);
     assert.equal(item.mailId, undefined);
     assert.equal(item.user, undefined);
@@ -397,5 +398,11 @@ describe('read helpers', () => {
     assert.equal(item.mailId, undefined);
     assert.equal(item.user, undefined);
     assert.deepEqual(item.tags, ['food']);
+    const withSource = publicExpense('id2', {
+      vendor: 'X',
+      tags: [],
+      paymentSource: {kind: 'credit_card', last4: '1234', bank: 'HDFC', upiHandle: 'x@okhdfc'},
+    });
+    assert.deepEqual(withSource.paymentSource, {kind: 'credit_card', last4: '1234'});
   });
 });

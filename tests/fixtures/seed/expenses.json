@@ -20,8 +20,7 @@
   "description": "Team lunch with the design crew",
   "paymentSource": {
    "kind": "credit_card",
-   "last4": "1234",
-   "bank": "HDFC"
+   "last4": "1234"
   }
  },
  {
@@ -39,8 +38,7 @@
   "tag": null,
   "paymentSource": {
    "kind": "debit_card",
-   "last4": "5678",
-   "bank": "HDFC"
+   "last4": "5678"
   }
  },
  {
@@ -60,8 +58,7 @@
   "tag": "loan",
   "paymentSource": {
    "kind": "bank_account",
-   "last4": "1111",
-   "bank": "HDFC"
+   "last4": "1111"
   }
  },
  {

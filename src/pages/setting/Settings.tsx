@@ -7,10 +7,12 @@ import React, {useEffect, useState} from 'react';
 import {Box, Button, Container, Fade, Modal, Paper, Typography} from '@mui/material';
 import {
   AccountBalance as BanksIcon,
+  CreditCard as PaymentSourcesIcon,
   AutoAwesome as AutoTagIcon,
   Brightness4 as ThemeIcon,
   ContentCopy as DuplicateIcon,
   LocalOffer as TagsIcon,
+  Login as LoginIcon,
   Logout as LogoutIcon,
   Map as MapIcon,
   Refresh as ReloadIcon
@@ -26,6 +28,7 @@ import {selectExpense, toggleDarkMode} from '../../store/expenseActions';
 import {ExpenseAPI} from '../../api/ExpenseAPI';
 import {createTimedAlert} from '../../store/alertActions';
 import {buildInfo} from '../../utility/buildInfo';
+import {firebaseConfig} from '../../firebase/firebase-public';
 import {IS_DEMO_BUILD} from '../../utility/buildMode';
 
 const GmailConnectCard = (__DEMO_BUILD__ || IS_DEMO_BUILD)
@@ -44,6 +47,7 @@ const Settings: React.FC = () => {
   // Use the custom hook for authentication
   const {currentUser, signOut, dataMode} = useAuth();
   const deniedLiveUser = Boolean(currentUser) && dataMode === 'demo';
+  const canSignIn = !(__DEMO_BUILD__ || IS_DEMO_BUILD) && Boolean(firebaseConfig.projectId);
   const userProfile = (__DEMO_BUILD__ || IS_DEMO_BUILD)
     ? null
     : {
@@ -165,6 +169,22 @@ const Settings: React.FC = () => {
       color: 'var(--tile-icon-banks)'
     },
     {
+      id: 'payment-sources',
+      title: 'Payment sources',
+      subtitle: 'Nicknames for cards and accounts',
+      icon: <PaymentSourcesIcon/>,
+      route: '/setting-payment-sources',
+      color: 'var(--tile-icon-payment)'
+    },
+    {
+      id: 'sign in',
+      title: 'Sign In',
+      subtitle: 'Sign in with Google to use your data',
+      icon: <LoginIcon/>,
+      route: '/login',
+      color: 'var(--accent-blue)'
+    },
+    {
       id: 'sign out',
       title: 'Sign Out',
       subtitle: 'Log out of your account',
@@ -215,10 +235,20 @@ const Settings: React.FC = () => {
   };
 
   const tiles = (__DEMO_BUILD__ || IS_DEMO_BUILD)
-    ? dashboardTiles.filter((tile) => tile.route !== '/signout')
+    ? dashboardTiles.filter((tile) => tile.route !== '/signout' && tile.route !== '/login')
     : deniedLiveUser
       ? dashboardTiles.filter((tile) => tile.route === '/signout')
-      : dashboardTiles.filter((tile) => currentUser || tile.route !== '/signout');
+      : currentUser
+        ? dashboardTiles.filter((tile) => tile.route !== '/login')
+        : dashboardTiles.filter((tile) => {
+          if (tile.route === '/signout') {
+            return false;
+          }
+          if (tile.route === '/login') {
+            return canSignIn;
+          }
+          return true;
+        });
 
   return (
     <Container maxWidth="sm" className="dashboard-main-container">

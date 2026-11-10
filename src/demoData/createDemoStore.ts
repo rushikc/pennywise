@@ -3,12 +3,13 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {BankConfig, BankEmailParsingEntry, Budget, Expense, VendorTag} from '../Types';
+import {BankConfig, BankEmailParsingEntry, Budget, Expense, PaymentSourceCatalogEntry, VendorTag} from '../Types';
 import {adaptExpense} from '../domain/tags';
 import {JSONCopy} from '../utility/utility';
 import {BUDGET_LIST} from './budgetList';
 import {GET_LATEST_EXPENSE} from './expenseFunctions';
 import {SAMPLE_BANKS} from './sampleBanks';
+import {SAMPLE_PAYMENT_SOURCES} from './samplePaymentSources';
 import {DEFAULT_EXCLUDED_TAGS} from '../domain/exclusion';
 import {TAG_LIST} from './tagList';
 import {PENDING_PAIRS} from './pendingPairs';
@@ -23,6 +24,7 @@ export type DemoStore = {
   vendorTags: VendorTag[];
   bankConfig: BankConfig;
   emailParseBanks: BankEmailParsingEntry[];
+  paymentSources: PaymentSourceCatalogEntry[];
   darkMode: boolean;
   docs: Record<string, unknown>;
 };
@@ -59,6 +61,7 @@ export const createDemoStore = (): DemoStore => {
       creditCards: [],
     },
     emailParseBanks: JSONCopy(SAMPLE_BANKS),
+    paymentSources: JSONCopy(SAMPLE_PAYMENT_SOURCES),
     darkMode: false,
     docs: {},
   };

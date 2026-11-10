@@ -250,6 +250,37 @@ describe('saveParsedExpense', () => {
     assert.equal(created.expense.tagSource, 'gemini');
   });
 
+  it('writes paymentSource, upserts catalog, and keeps a nickname', async () => {
+    const db = collectionStore();
+    db.docs.set('users/u1/config/paymentSources', {
+      sources: [{
+        id: 'credit_card-1234',
+        kind: 'credit_card',
+        last4: '1234',
+        nickname: 'Regalia',
+      }],
+    });
+    const created = await saveParsedExpense(
+      db,
+      'u1',
+      {id: 'msg-card', internalDate: '10'},
+      {
+        cost: 12,
+        costType: 'debit',
+        vendor: 'Shop',
+        type: 'credit-card',
+        paymentSource: {kind: 'credit_card', last4: 'XX1234'},
+      },
+      [],
+      100,
+    );
+    assert.deepEqual(created.expense.paymentSource, {
+      kind: 'credit_card',
+      last4: '1234',
+    });
+    assert.equal(db.docs.get('users/u1/config/paymentSources').sources[0].nickname, 'Regalia');
+  });
+
   it('canonicalises a listed case variant and keeps an unlisted tag', async () => {
     const db = collectionStore();
     const listed = await saveParsedExpense(
@@ -782,6 +813,28 @@ describe('parseAndSaveMessage gemini ingest', () => {
     assert.equal(expense.tagSource, 'gemini');
     assert.equal(expense.geminiConfidence, 0.86);
     assert.deepEqual(expense.tags, ['food']);
+  });
+
+  it('stores a credit-card last4 from Gemini without a bank name', async () => {
+    const db = collectionStore();
+    const result = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcMessage('card-1'),
+      banks,
+      vendorTags: [],
+      tagList: [],
+      geminiKey: 'k',
+      fetchImpl: async () => geminiJson(geminiExpense({
+        paymentSource: {kind: 'credit_card', last4: 'ending 1234'},
+      })),
+      nowMs: 100,
+    });
+    assert.equal(result.created, true);
+    assert.deepEqual(db.docs.get('users/u1/expense/card-1').paymentSource, {
+      kind: 'credit_card',
+      last4: '1234',
+    });
   });
 
   it('never calls Gemini for a non-bank email', async () => {

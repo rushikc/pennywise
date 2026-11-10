@@ -47,6 +47,26 @@
   ],
   "modifiedDate": 1776321000000
  },
+ "paymentSources": {
+  "sources": [
+   {
+    "id": "credit_card-1234",
+    "kind": "credit_card",
+    "last4": "1234"
+   },
+   {
+    "id": "debit_card-5678",
+    "kind": "debit_card",
+    "last4": "5678"
+   },
+   {
+    "id": "bank_account-1111",
+    "kind": "bank_account",
+    "last4": "1111"
+   }
+  ],
+  "modifiedDate": 1776321000000
+ },
  "investments": {
   "list": []
  }

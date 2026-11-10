@@ -47,6 +47,12 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   font-size: var(--font-size-body);
 }
 
+.tag-expense-paid-from {
+  display: block;
+  margin-top: var(--space-sm);
+  color: var(--text-secondary);
+}
+
 .tag-expense-cost {
   margin-top: var(--space-sm);
   font-size: var(--font-size-display);

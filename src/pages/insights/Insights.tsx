@@ -114,7 +114,7 @@ const Insights: React.FC = () => {
   const paidFromOptions = [
     {value: 'unknown', label: 'Unknown'},
     ...visiblePaymentSources(paymentSources).map((item) => ({
-      value: `${item.bank}|${item.kind}|${item.last4}`,
+      value: `${item.kind}|${item.last4}`,
       label: formatPaidFrom(item, paymentSources) || item.last4,
     })),
   ];

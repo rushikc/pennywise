@@ -4,7 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
-import {AppConfig, BankConfig, Budget, Expense, VendorTag, Alert} from '../Types';
+import {AppConfig, BankConfig, Budget, Expense, PaymentSourceCatalogEntry, VendorTag, Alert} from '../Types';
 import {FinanceIndexDB} from '../api/FinanceIndexDB';
 import {getDataMode} from '../pages/login/dataMode';
 import {sameTag} from '../domain/tags';
@@ -23,6 +23,7 @@ interface InitialState {
   tagList: string[],
   legacyTagList: string[],
   excludedTags: string[],
+  paymentSources: PaymentSourceCatalogEntry[],
   alerts: Alert[],
 }
 
@@ -44,6 +45,7 @@ const initialState: InitialState = {
   tagList: [],
   legacyTagList: [],
   excludedTags: [],
+  paymentSources: [],
   alerts: [],
 };
 
@@ -91,6 +93,11 @@ export const expenseSlice = createSlice({
         current.description = expense.description;
         current.enrichedAt = expense.enrichedAt;
         current.modifiedDate = expense.modifiedDate;
+        if (expense.paymentSource) {
+          current.paymentSource = expense.paymentSource;
+        } else {
+          delete current.paymentSource;
+        }
       } else {
         state.expenseList.push(expense);
       }
@@ -132,6 +139,10 @@ export const expenseSlice = createSlice({
 
     setExcludedTags: (state, action: PayloadAction<string[]>) => {
       state.excludedTags = action.payload;
+    },
+
+    setPaymentSources: (state, action: PayloadAction<PaymentSourceCatalogEntry[]>) => {
+      state.paymentSources = action.payload;
     },
 
     addTag: (state, action: PayloadAction<string>) => {

@@ -16,6 +16,7 @@ const ManageVendorTags = lazy(() => import('./pages/setting/setting-views/Manage
 const ReloadExpense = lazy(() => import('./pages/setting/setting-views/./ReloadData'));
 const AutoTagExpenses = lazy(() => import('./pages/setting/setting-views/AutoTagExpenses'));
 const ManageBanks = lazy(() => import('./pages/setting/setting-views/ManageBanks'));
+const ManagePaymentSources = lazy(() => import('./pages/setting/setting-views/ManagePaymentSources'));
 const DuplicateReview = lazy(() => import('./pages/setting/DuplicateReview'));
 
 // interface
@@ -107,6 +108,14 @@ export const routes: Array<Route> = [
     path: '/setting-banks',
     enabled: true,
     component: ManageBanks,
+    isProtected: true,
+  },
+  {
+    key: 'setting-payment-sources-route',
+    title: 'Payment sources',
+    path: '/setting-payment-sources',
+    enabled: true,
+    component: ManagePaymentSources,
     isProtected: true,
   },
   {

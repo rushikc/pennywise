@@ -8,6 +8,7 @@ import {collection, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, 
 import {
   BUDGET_LAST_UPDATE,
   EMAIL_PARSE_BANKS_CACHE_KEY,
+  PAYMENT_SOURCES_CACHE_KEY,
   EXPENSE_LAST_UPDATE,
   EXPENSE_SCHEMA_VERSION,
   EXPENSE_SCHEMA_VERSION_KEY,
@@ -22,7 +23,7 @@ import {connectEmulators, connectFullFirestoreEmulator} from '../firebase/e2eEmu
 import {getDateJsIdFormat, getUnixTimestamp, JSONCopy, sleep} from '../utility/utility';
 import {FinanceIndexDB} from './FinanceIndexDB';
 import {ErrorHandlers} from '../components/ErrorHandlers';
-import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, TagConfig, VendorTag} from '../Types';
+import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, PaymentSourceCatalogEntry, TagConfig, VendorTag} from '../Types';
 import {
   adaptExpense,
   applyExpenseEdit,
@@ -36,6 +37,7 @@ import {
   withTags,
   type ExpenseEdit,
 } from '../domain/tags';
+import {migratePaymentSourceCatalog} from '../domain/paymentSource';
 import {resolveTagConfig} from '../domain/exclusion';
 import {isHiddenDuplicate} from './duplicateLogic';
 import type {ClientUserCollection} from './firestorePaths';
@@ -112,6 +114,7 @@ const fireStoreDoc = {
 export class LiveExpenseAPI {
 
   private static readonly EMAIL_PARSE_BANKS_DOC_ID = 'emailParseBanks';
+  private static readonly PAYMENT_SOURCES_DOC_ID = 'paymentSources';
 
   /**
    * Reads cached bank config from IndexedDB, then loads Firestore `config/emailParseBanks`.
@@ -186,6 +189,81 @@ export class LiveExpenseAPI {
       await FinanceIndexDB.addConfig([{
         key: EMAIL_PARSE_BANKS_CACHE_KEY,
         value: JSON.stringify({banks, modifiedDate}),
+      }]);
+      return true;
+    } catch (e) {
+      ErrorHandlers.handleApiError(e);
+      return false;
+    }
+  };
+
+  static getPaymentSources = async (): Promise<PaymentSourceCatalogEntry[]> => {
+    let parsedCache: {sources: PaymentSourceCatalogEntry[]; modifiedDate: number} | null = null;
+    try {
+      const row = await FinanceIndexDB.getData('config', PAYMENT_SOURCES_CACHE_KEY);
+      if (row?.value != null) {
+        const raw = typeof row.value === 'string' ? row.value : String(row.value);
+        const parsed = JSON.parse(raw) as {sources?: PaymentSourceCatalogEntry[]; modifiedDate?: number};
+        if (Array.isArray(parsed.sources)) {
+          parsedCache = {
+            sources: parsed.sources,
+            modifiedDate: typeof parsed.modifiedDate === 'number' ? parsed.modifiedDate : 0,
+          };
+        }
+      }
+    } catch {
+      // ignore corrupt cache
+    }
+
+    try {
+      const remote = await LiveExpenseAPI.getOneDoc(LiveExpenseAPI.PAYMENT_SOURCES_DOC_ID, 'config') as {
+        sources?: PaymentSourceCatalogEntry[];
+        modifiedDate?: number;
+      } | null;
+
+      if (remote === null) {
+        if (parsedCache) {
+          return migratePaymentSourceCatalog(parsedCache.sources);
+        }
+        const empty: PaymentSourceCatalogEntry[] = [];
+        await FinanceIndexDB.addConfig([{
+          key: PAYMENT_SOURCES_CACHE_KEY,
+          value: JSON.stringify({sources: empty, modifiedDate: 0}),
+        }]);
+        return empty;
+      }
+
+      const remoteSources = migratePaymentSourceCatalog(
+        Array.isArray(remote.sources) ? remote.sources : [],
+      );
+      const remoteModified = typeof remote.modifiedDate === 'number' ? remote.modifiedDate : 0;
+
+      if (parsedCache && parsedCache.modifiedDate > remoteModified) {
+        return migratePaymentSourceCatalog(parsedCache.sources);
+      }
+
+      await FinanceIndexDB.addConfig([{
+        key: PAYMENT_SOURCES_CACHE_KEY,
+        value: JSON.stringify({sources: remoteSources, modifiedDate: remoteModified}),
+      }]);
+      return remoteSources;
+    } catch (e) {
+      ErrorHandlers.handleApiError(e);
+      if (parsedCache) {
+        return migratePaymentSourceCatalog(parsedCache.sources);
+      }
+      return [];
+    }
+  };
+
+  static updatePaymentSources = async (sources: PaymentSourceCatalogEntry[]): Promise<boolean> => {
+    try {
+      const modifiedDate = Date.now();
+      const payload = {sources, modifiedDate};
+      await LiveExpenseAPI.setOneDoc(LiveExpenseAPI.PAYMENT_SOURCES_DOC_ID, payload, 'config');
+      await FinanceIndexDB.addConfig([{
+        key: PAYMENT_SOURCES_CACHE_KEY,
+        value: JSON.stringify({sources, modifiedDate}),
       }]);
       return true;
     } catch (e) {

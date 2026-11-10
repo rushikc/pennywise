@@ -3,6 +3,8 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
+import {normalizePaymentSource, type PaymentSource} from './paymentSource';
+
 export const GEMINI_COST_TYPES = ['debit', 'credit'] as const;
 export const GEMINI_TYPES = [
   'upi',
@@ -21,6 +23,7 @@ export type GeminiExpense = {
   type: string;
   tags: string[];
   confidence?: number;
+  paymentSource?: PaymentSource;
 };
 
 export type GeminiParseResult = {ignored: true} | GeminiExpense;
@@ -100,6 +103,10 @@ export function normalizeGeminiExpense(o: Record<string, unknown>): GeminiExpens
   };
   if (typeof o.confidence === 'number' && !isNaN(o.confidence)) {
     expense.confidence = o.confidence;
+  }
+  const paymentSource = normalizePaymentSource(o.paymentSource);
+  if (paymentSource) {
+    expense.paymentSource = paymentSource;
   }
   return expense;
 }

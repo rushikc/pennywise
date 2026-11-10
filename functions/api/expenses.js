@@ -9,10 +9,12 @@ const {
   readTags,
   sameTag,
   normalizeDescription,
+  normalizePaymentSource,
 } = require('../lib/parse');
 
 const ITEM_FIELDS = [
   'id', 'vendor', 'cost', 'costType', 'date', 'tags', 'description', 'enrichedAt', 'modifiedDate',
+  'paymentSource',
 ];
 const PATCH_WRITE_KEYS = new Set(['tags', 'tag', 'description', 'enrichedAt', 'modifiedDate']);
 const SCAN_CAP = 2000;
@@ -112,6 +114,7 @@ function publicExpense(id, data) {
     description: data.description == null ? null : data.description,
     enrichedAt: data.enrichedAt == null ? null : data.enrichedAt,
     modifiedDate: data.modifiedDate == null ? null : data.modifiedDate,
+    paymentSource: data.paymentSource == null ? null : (normalizePaymentSource(data.paymentSource) || null),
   };
 }
 

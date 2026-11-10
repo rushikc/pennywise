@@ -21,6 +21,8 @@ export function syncNeedsFullRefetch(stored: string | number | undefined | null)
 
 /** IndexedDB config key; mirrors Firestore `users/{uid}/config/emailParseBanks`. */
 export const EMAIL_PARSE_BANKS_CACHE_KEY = 'emailParseBanks';
+/** IndexedDB config key; mirrors Firestore `users/{uid}/config/paymentSources`. */
+export const PAYMENT_SOURCES_CACHE_KEY = 'paymentSources';
 
 export {chartColors as CHART_COLORS} from '../styles/designTokens';
 export const OFFLINE_SAVE_MESSAGE = 'You\'re offline, the save needs a connection';

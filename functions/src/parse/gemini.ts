@@ -6,6 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {GEMINI_COST_TYPES, GEMINI_TYPES, validateGeminiResponse} from './geminiShape';
 import type {GeminiParseResult} from './geminiShape';
 import type {VendorHint} from './vendorKey';
+import {PAYMENT_SOURCE_KINDS} from './paymentSource';
 
 export const GEMINI_MODEL = 'gemini-3-flash-preview';
 
@@ -19,6 +20,15 @@ export const GEMINI_RESPONSE_SCHEMA = {
     type: {type: 'STRING', nullable: true, enum: [...GEMINI_TYPES]},
     tags: {type: 'ARRAY', items: {type: 'STRING'}},
     confidence: {type: 'NUMBER', nullable: true},
+    paymentSource: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        kind: {type: 'STRING', enum: [...PAYMENT_SOURCE_KINDS]},
+        last4: {type: 'STRING', nullable: true},
+        network: {type: 'STRING', nullable: true},
+      },
+    },
   },
   required: ['isTransaction'],
 };
@@ -58,6 +68,13 @@ export function buildGeminiPrompt({
     'isTransaction is true only for a completed debit or credit. OTP, statements, promos, mandate setup, and failed transactions are not expenses (isTransaction false). Other fields may be null then.',
     'vendor is the human merchant or payee name, not wrapped in brackets. Include the UPI id only when there is no name.',
     'costType is debit or credit. type is one of upi, credit-card, debit-card, e-mandate, net-banking, atm, other.',
+    'paymentSource.kind is credit_card, debit_card, bank_account, upi, wallet, or unknown.',
+    'paymentSource.last4 is only the last four digits from forms like XX1234, ****1234, or ending 1234. Never return a full card or account number.',
+    'paymentSource.network is Visa, Mastercard, RuPay, or similar only when the email states it.',
+    'Do not return a bank name, UPI handle, or description.',
+    'Credit Card XX1234 is credit_card. Debit card wording is debit_card. A/c XX5678 is bank_account.',
+    'UPI that also shows account digits is bank_account plus last4. kind upi only when there are no account digits.',
+    'If the email does not state a card or account, paymentSource.kind is unknown and last4 is null.',
     'tags has 0-3 entries, primary first, chosen from the user tag list. Return [] when unsure instead of guessing.',
     'Credit card bill payments and person-to-person loan transfers get a tag only when that tag exists on the user list.',
     `User tag list: ${JSON.stringify(tags)}`,

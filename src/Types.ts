@@ -3,6 +3,10 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
+import type {PaymentSource} from './domain/paymentSource';
+
+export type {PaymentSource, PaymentSourceCatalogEntry, PaymentSourceKind} from './domain/paymentSource';
+
 export interface Expense {
   id: string,
   /** Ordered tags. tags[0] is the primary category; tags[1..] are extras. [] means untagged. */
@@ -33,6 +37,8 @@ export interface Expense {
   dupeCandidateOf?: string, // id of partner expense pending review
   dupeStatus?: 'auto' | 'pending' | 'confirmed' | 'rejected',
   dupeRule?: string,
+  /** Optional card/account used to pay. last4 is four digits only. */
+  paymentSource?: PaymentSource,
 }
 
 export interface DuplicateCandidatePair {

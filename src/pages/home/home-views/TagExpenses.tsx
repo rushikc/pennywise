@@ -38,6 +38,8 @@ import {useIsDesktop} from '../../../hooks/useIsDesktop';
 import {TagEditorFields} from './TagEditorFields';
 import {Expense} from '../../../Types';
 import {OFFLINE_SAVE_MESSAGE} from '../../../utility/constants';
+import {formatPaidFrom, paymentSourceKey} from '../../../domain/paymentSource';
+import PaymentSourceSelect from '../../../components/PaymentSourceSelect';
 
 const TagExpenses: FC = (): ReactElement => {
   const [selectedPrimary, setSelectedPrimary] = useState('');
@@ -52,7 +54,9 @@ const TagExpenses: FC = (): ReactElement => {
   const [saving, setSaving] = useState(false);
   const isDesktop = useIsDesktop();
 
-  const {vendorTagList, expense, isTagModal, tagList, legacyTagList, expenseList} = useSelector(selectExpense);
+  const {vendorTagList, expense, isTagModal, tagList, legacyTagList, expenseList, paymentSources} =
+    useSelector(selectExpense);
+  const [paidFrom, setPaidFrom] = useState<Expense['paymentSource']>(undefined);
 
   useEffect(() => {
     if (!expense || !isTagModal) {
@@ -68,6 +72,7 @@ const TagExpenses: FC = (): ReactElement => {
     setDescription(expense.description || '');
     setOpenedNote(noteAtOpen);
     setNoteOpen(Boolean(noteAtOpen));
+    setPaidFrom(expense.paymentSource);
     setAutoTag(false);
     setPrimaryError('');
     setSaving(false);
@@ -131,6 +136,11 @@ const TagExpenses: FC = (): ReactElement => {
     if (note !== openedNote) {
       edit.description = note;
     }
+    const openedKey = paymentSourceKey(expense.paymentSource || {});
+    const nextKey = paymentSourceKey(paidFrom || {});
+    if (openedKey !== nextKey) {
+      edit.paymentSource = paidFrom || null;
+    }
 
     const _vendor = expense.vendor;
     const wantsVendorTag = autoTag && Boolean(selectedPrimary) && Boolean(vendorKey(_vendor));
@@ -178,6 +188,7 @@ const TagExpenses: FC = (): ReactElement => {
 
   const vendorNames = formatVendorName(expense.vendor);
   const currentPrimary = primaryTag(expense);
+  const paidLabel = formatPaidFrom(paidFrom || expense.paymentSource, paymentSources);
 
   return (
     <Dialog
@@ -225,6 +236,11 @@ const TagExpenses: FC = (): ReactElement => {
                 {currentPrimary || 'untagged'}
               </span>
             </Typography>
+            {paidLabel && (
+              <Typography variant="body2" className="tag-expense-paid-from" data-testid="paid-from">
+                Paid from {paidLabel}
+              </Typography>
+            )}
           </div>
         </Fade>
 
@@ -266,6 +282,13 @@ const TagExpenses: FC = (): ReactElement => {
               onDescriptionChange={setDescription}
               onNoteOpen={() => setNoteOpen(true)}
             />
+            {paymentSources.length > 0 && (
+              <PaymentSourceSelect
+                catalog={paymentSources}
+                value={paidFrom}
+                onChange={(source) => setPaidFrom(source ?? undefined)}
+              />
+            )}
             {primaryError && (
               <Alert
                 severity="error"

@@ -166,6 +166,18 @@ test.describe('layout', () => {
     await expect(page.locator('.phone-fab')).toHaveCount(0);
   });
 
+  test('desktop never shows scroll to top', async ({app: page, isDesktop}) => {
+    test.skip(!isDesktop, 'desktop only');
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(page.getByRole('button', {name: 'scroll back to top'})).toHaveCount(0);
+  });
+
+  test('mobile shows scroll to top after scrolling', async ({app: page, isDesktop}) => {
+    test.skip(isDesktop, 'mobile only');
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(page.getByRole('button', {name: 'scroll back to top'})).toBeVisible();
+  });
+
   test('mobile has the add FAB and evenly sized filter and search buttons', async ({app: page, isDesktop}) => {
     test.skip(isDesktop, 'mobile only');
     await expect(page.getByRole('button', {name: 'add expense', exact: true})).toBeVisible();

@@ -8,9 +8,11 @@ jest.mock('../store/expenseActions', () => ({
   setBudgetList: jest.fn(),
   setExpenseState: jest.fn(),
   setTagList: jest.fn(),
+  setTagConfig: jest.fn(),
+  setPaymentSources: jest.fn(),
 }));
 
-import {compareExpenseGroups, filterExpensesByDate, groupExpenses, searchExpenses, DateRange} from './dataValidations';
+import {compareExpenseGroups, filterExpensesByDate, filterExpensesByPaymentSource, groupExpenses, searchExpenses, DateRange} from './dataValidations';
 import {makeExpense} from '../testUtils';
 import dayjs from 'dayjs';
 
@@ -105,6 +107,21 @@ describe('filterExpensesByDate', () => {
     const recent = makeExpense({id: 'new', date: Date.now()});
     const kept = filterExpensesByDate([old, recent], 'nope' as DateRange);
     expect(kept.map((e) => e.id)).toEqual(['new']);
+  });
+});
+
+describe('filterExpensesByPaymentSource', () => {
+  it('keeps matching last4 keys and unknown when selected', () => {
+    const card = makeExpense({
+      id: '1',
+      paymentSource: {kind: 'credit_card', last4: '1234'},
+    });
+    const unknown = makeExpense({id: '2'});
+    expect(filterExpensesByPaymentSource([card, unknown], [])).toHaveLength(2);
+    expect(filterExpensesByPaymentSource([card, unknown], ['credit_card|1234']).map((item) => item.id))
+      .toEqual(['1']);
+    expect(filterExpensesByPaymentSource([card, unknown], ['unknown']).map((item) => item.id))
+      .toEqual(['2']);
   });
 });
 

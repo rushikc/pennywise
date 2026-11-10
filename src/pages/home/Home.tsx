@@ -38,6 +38,7 @@ import {
   DateRange,
   compareExpenseGroups,
   filterExpensesByDate,
+  filterExpensesByPaymentSource,
   filterOptions,
   GroupByOption,
   groupByOptions,
@@ -61,6 +62,7 @@ import Container from '@mui/material/Container';
 import {useIsDesktop} from '../../hooks/useIsDesktop';
 import {useLongPress} from '../../hooks/useLongPress';
 import {useCloseOnOutsideClick} from '../../hooks/useCloseOnOutsideClick';
+import {formatPaidFrom, visiblePaymentSources} from '../../domain/paymentSource';
 
 // Add interface to extend Window type
 declare global {
@@ -72,7 +74,7 @@ declare global {
 
 const Home: FC<Record<string, never>> = (): ReactElement => {
   const isDesktop = useIsDesktop();
-  const {expenseList, isAppLoading, tagList, legacyTagList} = useSelector(selectExpense);
+  const {expenseList, isAppLoading, tagList, legacyTagList, paymentSources} = useSelector(selectExpense);
   const [selectedRange, setSelectedRange] = useState<DateRange>('7d');
   const [filteredExpenses, setFilteredExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
@@ -86,6 +88,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
   const [collapsedGroups, setCollapsedGroups] = useState<{ [groupKey: string]: boolean }>({});
   const [selectedGroupBy, setSelectedGroupBy] = useState<GroupByOption>('days');
   const [selectedSortBy, setSelectedSortBy] = useState<SortByOption>(null);
+  const [selectedPaymentKeys, setSelectedPaymentKeys] = useState<string[]>([]);
   const [allCollapsed, setAllCollapsed] = useState(false);
   const [selectedExpenses, setSelectedExpenses] = useState<Expense[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -223,8 +226,13 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
     });
   };
 
-  // Handle scroll events to show/hide scroll-to-top button
+  // Handle scroll events to show/hide scroll-to-top button on phone only
   useEffect(() => {
+    if (isDesktop) {
+      setShowScrollTop(false);
+      return;
+    }
+
     const handleScroll = () => {
       // Show button when user scrolls down 300px
       setShowScrollTop(window.scrollY > 300);
@@ -253,7 +261,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
         clearTimeout(window.scrollTimeout);
       }
     };
-  }, []);
+  }, [isDesktop]);
 
   // Filter expenses based on selected date range
   useEffect(() => {
@@ -274,8 +282,8 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
   // Apply search filter after date filtering
   useEffect(() => {
     const searchResults = searchExpenses(dateFilteredExpenses, searchTerm);
-    setFilteredExpenses(searchResults);
-  }, [dateFilteredExpenses, searchTerm]);
+    setFilteredExpenses(filterExpensesByPaymentSource(searchResults, selectedPaymentKeys));
+  }, [dateFilteredExpenses, searchTerm, selectedPaymentKeys]);
 
   // Group expenses based on selected grouping option
   useEffect(() => {
@@ -513,6 +521,22 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
                         ...sortByOptions.map((option) => ({value: option.id ?? 'default', label: option.label})),
                       ]}
                     />
+                    <Select
+                      data-testid="home-paid-from"
+                      aria-label="Paid from"
+                      mode="multiple"
+                      allowClear
+                      placeholder="Paid from"
+                      value={selectedPaymentKeys}
+                      onChange={(value) => setSelectedPaymentKeys(value as string[])}
+                      options={[
+                        {value: 'unknown', label: 'Unknown'},
+                        ...visiblePaymentSources(paymentSources).map((item) => ({
+                          value: `${item.kind}|${item.last4}`,
+                          label: formatPaidFrom(item, paymentSources) || item.last4,
+                        })),
+                      ]}
+                    />
                     <div className="desktop-toolbar-actions">
                       <Button onClick={toggleAllGroupsCollapse}>
                         {allCollapsed ? 'Expand' : 'Collapse'}
@@ -673,25 +697,20 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
           selectedRange={selectedRange}
           selectedGroupBy={selectedGroupBy}
           selectedSortBy={selectedSortBy}
+          selectedPaymentKeys={selectedPaymentKeys}
+          paymentOptions={[
+            {value: 'unknown', label: 'Unknown'},
+            ...visiblePaymentSources(paymentSources).map((item) => ({
+              value: `${item.kind}|${item.last4}`,
+              label: formatPaidFrom(item, paymentSources) || item.last4,
+            })),
+          ]}
           onRangeChange={handleRangeChange}
           onGroupByChange={handleGroupByChange}
           onSortByChange={handleSortByChange}
+          onPaymentChange={setSelectedPaymentKeys}
           panelRef={optionsPanelRef}
         />
-      )}
-
-      {isDesktop && (
-        <Zoom in={showScrollTop}>
-          <Fab
-            color="primary"
-            size="medium"
-            aria-label="scroll back to top"
-            onClick={scrollToTop}
-            className="scroll-top-button"
-          >
-            <KeyboardArrowUpIcon/>
-          </Fab>
-        </Zoom>
       )}
 
       {!isDesktop && !selectionMode && (
@@ -717,6 +736,16 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
               {allCollapsed ? <UnfoldMoreIcon/> : <UnfoldLessIcon/>}
             </Fab>
           )}
+          <Zoom in={showScrollTop} unmountOnExit>
+            <Fab
+              color="primary"
+              className="phone-fab scroll-top-button"
+              aria-label="scroll back to top"
+              onClick={scrollToTop}
+            >
+              <KeyboardArrowUpIcon/>
+            </Fab>
+          </Zoom>
         </div>
       )}
 
@@ -744,9 +773,12 @@ const HomeOptionsPanel: FC<{
   selectedRange: DateRange;
   selectedGroupBy: GroupByOption;
   selectedSortBy: SortByOption;
+  selectedPaymentKeys: string[];
+  paymentOptions: {value: string; label: string}[];
   onRangeChange: (range: DateRange) => void;
   onGroupByChange: (option: GroupByOption) => void;
   onSortByChange: (option: SortByOption) => void;
+  onPaymentChange: (keys: string[]) => void;
   panelRef: React.RefObject<HTMLDivElement>;
 }> = ({
   show,
@@ -754,9 +786,12 @@ const HomeOptionsPanel: FC<{
   selectedRange,
   selectedGroupBy,
   selectedSortBy,
+  selectedPaymentKeys,
+  paymentOptions,
   onRangeChange,
   onGroupByChange,
   onSortByChange,
+  onPaymentChange,
   panelRef,
 }) => {
   if (!show) return null;
@@ -809,6 +844,30 @@ const HomeOptionsPanel: FC<{
       </div>
 
       <div className="panel-section">
+        <div className="section-title">Paid from</div>
+        <div className="group-by-options">
+          {paymentOptions.map((option) => {
+            const selected = selectedPaymentKeys.includes(option.value);
+            return (
+              <Chip
+                key={option.value}
+                label={option.label}
+                size="small"
+                color="primary"
+                variant={selected ? 'filled' : 'outlined'}
+                onClick={() => {
+                  onPaymentChange(selected
+                    ? selectedPaymentKeys.filter((key) => key !== option.value)
+                    : [...selectedPaymentKeys, option.value]);
+                }}
+                className="filter-chip"
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="panel-section">
         <div className="section-title">Sort by</div>
         <div className="sort-by-options">
           {sortByOptions.map(option => (
@@ -836,6 +895,7 @@ const ExpenseItem: FC<{
   onSelect: (expense: Expense, e: React.MouseEvent) => void;
   onView: (expense: Expense) => void;
 }> = ({expense, isSelected, selectionMode, onSelect, onView}) => {
+  const isDesktop = useIsDesktop();
 
   // Create a minimal synthetic event object once instead of recreating it in each handler
   const createSyntheticEvent = useCallback(() => {
@@ -902,6 +962,11 @@ const ExpenseItem: FC<{
         <Row className="expense-date-row">
           <Col>
             <ExpenseListTags expense={expense}/>
+            {isDesktop && expense.paymentSource?.last4 && (
+              <span className="paid-from-chip" data-testid="paid-from-chip">
+                ••{expense.paymentSource.last4}
+              </span>
+            )}
             <span className="expense-date">{getDateMonth(expense.date)}</span>
           </Col>
         </Row>

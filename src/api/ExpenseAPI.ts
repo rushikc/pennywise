@@ -3,7 +3,7 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, TagConfig, VendorTag} from '../Types';
+import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, PaymentSourceCatalogEntry, TagConfig, VendorTag} from '../Types';
 import type {ExpenseEdit} from '../domain/tags';
 import {getDataMode} from '../pages/login/dataMode';
 import {isHiddenDuplicate} from './duplicateLogic';
@@ -39,6 +39,12 @@ export class ExpenseAPI {
 
   static updateEmailParseBankList = (banks: BankEmailParsingEntry[]): Promise<boolean> =>
     api().then((impl) => impl.updateEmailParseBankList(banks));
+
+  static getPaymentSources = (): Promise<PaymentSourceCatalogEntry[]> =>
+    api().then((impl) => impl.getPaymentSources());
+
+  static updatePaymentSources = (sources: PaymentSourceCatalogEntry[]): Promise<boolean> =>
+    api().then((impl) => impl.updatePaymentSources(sources));
 
   static setOneDoc = (key: string, val: unknown, collectionName: ClientUserCollection = 'config') =>
     api().then((impl) => impl.setOneDoc(key, val, collectionName));

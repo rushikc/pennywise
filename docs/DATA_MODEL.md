@@ -14,6 +14,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 | `parseSource` | `'gemini'` optional | Gmail ingest only; omitted on manual and imported rows. |
 | `tagSource` | `string` optional | Ingest writes `gemini` when tags were set. The retag maintenance script writes `vendorTag:<tier>`. |
 | `geminiConfidence` | `number` optional | Model confidence from Gmail ingest when Gemini returned a number. |
+| `paymentSource` | object optional | `{kind, last4?, network?}`. `kind` is `credit_card`, `debit_card`, `bank_account`, `upi`, `wallet`, or `unknown`. `last4` is exactly four digits when present. Never store a full PAN, bank name, or UPI handle. Old docs may still have `bank` / `upiHandle`; readers ignore them and writers omit them. |
 
 `costType` is typed as `'credit' | 'debit'` in the app. Prepared import data also uses `'payment'` on some rows; that is out of scope for this schema.
 
@@ -44,6 +45,14 @@ On read, `loan` and `credit card repayment` are appended to `tagList` if they ar
 `excludedTags` is **Stats-only**. An expense is excluded from Insights when **any** of its tags (`readTags`, including legacy `tag`) matches a name in the list (`sameTag`, case-insensitive). Home (including day-group totals and the header), Budgets, and the public API do not read this list.
 
 Deleting a tag in Settings moves the stored spelling to `legacyTagList` (suggestion-only; expenses keep that primary). Adding a name that is already retired restores it to `tagList`.
+
+## Config: `users/{uid}/config/paymentSources`
+
+```json
+{ "sources": [{ "id": "credit_card-1234", "kind": "credit_card", "last4": "1234", "nickname": "Regalia" }], "modifiedDate": 1 }
+```
+
+The catalog key is `${kind}|${last4}`. Ingest creates a row on first sighting. Later upserts never overwrite `nickname` or `hidden`. Duplicate catalog rows that share `kind+last4` merge into one, keeping the first non-empty nickname. Settings can nickname or hide a row; auto-detected rows are not deleted. The public API GET includes `paymentSource` (without bank); PATCH does not write it.
 
 ## VendorTag
 

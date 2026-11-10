@@ -3,7 +3,7 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, TagConfig, VendorTag} from '../Types';
+import {BankConfig, BankEmailParsingEntry, Budget, DuplicateCandidatePair, Expense, PaymentSourceCatalogEntry, TagConfig, VendorTag} from '../Types';
 import {
   adaptExpense,
   applyExpenseEdit,
@@ -17,6 +17,7 @@ import {
   type ExpenseEdit,
 } from '../domain/tags';
 import {getDateJsIdFormat, JSONCopy} from '../utility/utility';
+import {migratePaymentSourceCatalog} from '../domain/paymentSource';
 import {resolveTagConfig} from '../domain/exclusion';
 import {isHiddenDuplicate} from './duplicateLogic';
 import {DemoStore} from '../demoData/createDemoStore';
@@ -66,6 +67,17 @@ export class DemoExpenseAPI {
   static updateEmailParseBankList = async (banks: BankEmailParsingEntry[]): Promise<boolean> => {
     const store = await DemoExpenseAPI.getStore();
     store.emailParseBanks = JSONCopy(banks);
+    return true;
+  };
+
+  static getPaymentSources = async (): Promise<PaymentSourceCatalogEntry[]> => {
+    const store = await DemoExpenseAPI.getStore();
+    return migratePaymentSourceCatalog(JSONCopy(store.paymentSources));
+  };
+
+  static updatePaymentSources = async (sources: PaymentSourceCatalogEntry[]): Promise<boolean> => {
+    const store = await DemoExpenseAPI.getStore();
+    store.paymentSources = JSONCopy(sources);
     return true;
   };
 

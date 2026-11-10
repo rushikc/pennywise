@@ -5,10 +5,14 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {act, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {Provider} from 'react-redux';
 import Settings from './Settings';
 import {store} from '../../store/store';
+
+jest.mock('../../firebase/firebase-public', () => ({
+  firebaseConfig: {projectId: 'demo-pennywise'},
+}));
 
 const mockSignOut = jest.fn().mockResolvedValue(undefined);
 const mockAuth = {
@@ -61,6 +65,25 @@ describe('Settings', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('Sign Out')).not.toBeInTheDocument();
+    expect(screen.getByText('Sign In')).toBeInTheDocument();
+  });
+
+  it('sends a signed-out visitor to /login from Sign In', async () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter
+          future={{v7_startTransition: true, v7_relativeSplatPath: true}}
+          initialEntries={['/profile']}
+        >
+          <Routes>
+            <Route path="/profile" element={<Settings/>}/>
+            <Route path="/login" element={<div>Sign in with Google</div>}/>
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+    await userEvent.click(screen.getByText('Sign In'));
+    expect(screen.getByText('Sign in with Google')).toBeInTheDocument();
   });
 
   it('shows only Sign out for a signed-in user denied by Firestore', () => {
@@ -68,6 +91,7 @@ describe('Settings', () => {
     mockAuth.dataMode = 'demo';
     renderSettings();
     expect(screen.getByText('Sign Out')).toBeInTheDocument();
+    expect(screen.queryByText('Sign In')).not.toBeInTheDocument();
     expect(screen.queryByText('Tags')).not.toBeInTheDocument();
     expect(screen.queryByText('Reload Data')).not.toBeInTheDocument();
   });
@@ -78,6 +102,7 @@ describe('Settings', () => {
     renderSettings();
     expect(screen.getByText('Tags')).toBeInTheDocument();
     expect(screen.getByText('Sign Out')).toBeInTheDocument();
+    expect(screen.queryByText('Sign In')).not.toBeInTheDocument();
   });
 
   it('signs out and stays on the app home path', async () => {

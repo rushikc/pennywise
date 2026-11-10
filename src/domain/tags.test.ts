@@ -4,6 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import cases from '../../shared/tagCases.json';
+import {Expense} from '../Types';
 import {
   extraTags,
   applyExpenseEdit,
@@ -76,6 +77,19 @@ describe('tag helpers', () => {
     expect(next.enrichedAt).toBe(9);
     expect(patch).not.toHaveProperty('enrichedAt');
     expect(patch.tags).toEqual(['travel', 'y']);
+  });
+
+  it('clears or sets paymentSource without touching tags', () => {
+    const server = withTags({
+      paymentSource: {kind: 'credit_card', last4: '1234'},
+    } as Expense, ['food']);
+    const cleared = applyExpenseEdit(server, {paymentSource: null});
+    expect(cleared.next.paymentSource).toBeUndefined();
+    expect(cleared.patch.paymentSource).toBeNull();
+    const set = applyExpenseEdit(withTags({} as Expense, ['food']), {
+      paymentSource: {kind: 'debit_card', last4: '5678'},
+    });
+    expect(set.next.paymentSource).toEqual({kind: 'debit_card', last4: '5678'});
   });
 
   it('omits tags from the patch when only the description changes', () => {

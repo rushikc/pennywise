@@ -10,6 +10,7 @@ const mockGetExpenseList = jest.fn();
 const mockGetBudgetList = jest.fn();
 const mockGetTagConfig = jest.fn();
 const mockGetDarkModeConfig = jest.fn();
+const mockGetPaymentSources = jest.fn();
 const mockSetExpenseState = jest.fn();
 const mockSetBudgetList = jest.fn();
 const mockSetTagConfig = jest.fn();
@@ -24,6 +25,7 @@ jest.mock('../api/ExpenseAPI', () => ({
     getBudgetList: (...args: unknown[]) => mockGetBudgetList(...args),
     getTagConfig: (...args: unknown[]) => mockGetTagConfig(...args),
     getDarkModeConfig: (...args: unknown[]) => mockGetDarkModeConfig(...args),
+    getPaymentSources: (...args: unknown[]) => mockGetPaymentSources(...args),
   },
 }));
 
@@ -31,6 +33,7 @@ jest.mock('../store/expenseActions', () => ({
   setExpenseState: (...args: unknown[]) => mockSetExpenseState(...args),
   setBudgetList: (...args: unknown[]) => mockSetBudgetList(...args),
   setTagConfig: (...args: unknown[]) => mockSetTagConfig(...args),
+  setPaymentSources: jest.fn(),
   setAppLoadError: (...args: unknown[]) => mockSetAppLoadError(...args),
 }));
 
@@ -53,6 +56,7 @@ describe('loadInitialAppData', () => {
     mockGetBudgetList.mockReset().mockResolvedValue([]);
     mockGetTagConfig.mockReset().mockResolvedValue({tagList: ['food'], legacyTagList: [], excludedTags: []});
     mockGetDarkModeConfig.mockReset().mockResolvedValue(false);
+    mockGetPaymentSources.mockReset().mockResolvedValue([]);
     mockSetExpenseState.mockReset();
     mockSetBudgetList.mockReset();
     mockSetTagConfig.mockReset();

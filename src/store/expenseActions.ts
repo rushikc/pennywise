@@ -5,7 +5,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {expenseSlice} from './expenseSlice';
 import {RootState, store} from './store';
-import {Budget, Expense, TagConfig, VendorTag} from '../Types';
+import {Budget, Expense, PaymentSourceCatalogEntry, TagConfig, VendorTag} from '../Types';
 
 
 export const selectExpense = (state: RootState) => state.expense;
@@ -40,6 +40,8 @@ export const setBudgetList = (budgets: Budget[]) => store.dispatch(expenseSlice.
 export const addBudget = (budget: Budget) => store.dispatch(expenseSlice.actions.addBudget(budget));
 export const updateBudget = (budget: Budget) => store.dispatch(expenseSlice.actions.updateBudget(budget));
 export const deleteBudget = (budgetId: string) => store.dispatch(expenseSlice.actions.deleteBudget(budgetId));
+export const setPaymentSources = (sources: PaymentSourceCatalogEntry[]) =>
+  store.dispatch(expenseSlice.actions.setPaymentSources(sources));
 export const resetExpenseState = () => store.dispatch(expenseSlice.actions.resetExpenseState());
 export const setAppLoadError = (message: string) => store.dispatch(expenseSlice.actions.setAppLoadError(message));
 export const beginAppLoad = () => store.dispatch(expenseSlice.actions.beginAppLoad());

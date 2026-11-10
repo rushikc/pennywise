@@ -151,29 +151,29 @@ describe('insightsMath', () => {
     const rows = [
       makeExpense({
         cost: 100,
-        paymentSource: {kind: 'credit_card', last4: '1234', bank: 'HDFC'},
+        paymentSource: {kind: 'credit_card', last4: '1234'},
       }),
       makeExpense({
         cost: 40,
-        paymentSource: {kind: 'credit_card', last4: '1234', bank: 'HDFC'},
+        paymentSource: {kind: 'credit_card', last4: '1234'},
       }),
       makeExpense({cost: 10}),
     ];
     const {included} = splitForStats(rows, []);
     expect(paymentSourceBreakdown(included)).toEqual([
-      {key: 'HDFC|credit_card|1234', label: 'HDFC Credit Card ••1234', count: 2, spent: 140},
+      {key: 'credit_card|1234', label: 'Credit card ••1234', count: 2, spent: 140},
       {key: 'unknown', label: 'Unknown', count: 1, spent: 10},
     ]);
   });
 
   it('keeps Unknown last even when it spent more, and hides all-unknown cards', () => {
     const rows = [
-      makeExpense({cost: 10, paymentSource: {kind: 'credit_card', last4: '1234', bank: 'HDFC'}}),
+      makeExpense({cost: 10, paymentSource: {kind: 'credit_card', last4: '1234'}}),
       makeExpense({cost: 50}),
       makeExpense({cost: 40}),
     ];
     const breakdown = paymentSourceBreakdown(splitForStats(rows, []).included);
-    expect(breakdown.map((row) => row.key)).toEqual(['HDFC|credit_card|1234', 'unknown']);
+    expect(breakdown.map((row) => row.key)).toEqual(['credit_card|1234', 'unknown']);
     expect(hasNamedPaymentSources(breakdown)).toBe(true);
     expect(hasNamedPaymentSources(paymentSourceBreakdown([makeExpense({cost: 10})]))).toBe(false);
   });

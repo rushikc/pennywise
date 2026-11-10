@@ -19,6 +19,10 @@ export const ExpenseListNew = [
     'mailId': 'f63a5475ae2a75ad',
     'id': '2025-10-01 02:44 Amazon',
     'operation': 'add',
+    'paymentSource': {
+      'kind': 'credit_card',
+      'last4': '1234',
+    },
   },
   {
     'cost': 1041.29,
@@ -35,6 +39,10 @@ export const ExpenseListNew = [
     'mailId': '030de866d9d027ab',
     'id': '2025-09-30 12:23 Amazon',
     'operation': 'add',
+    'paymentSource': {
+      'kind': 'debit_card',
+      'last4': '5678',
+    },
   },
   {
     'cost': 876.85,

@@ -36,7 +36,7 @@ type SeedExpense = {
   cost: number;
   date: number;
   tags?: string[];
-  paymentSource?: {kind?: string; last4?: string; bank?: string};
+  paymentSource?: {kind?: string; last4?: string};
 };
 
 const seedExpenses: SeedExpense[] = JSON.parse(
@@ -240,7 +240,7 @@ test.describe('insights', () => {
     await page.goto('/stats');
     await openFilter(page);
     await page.getByRole('tab', {name: /paid from/i}).click();
-    await page.getByRole('button', {name: /HDFC Credit Card ••1234/}).click();
+    await page.getByRole('button', {name: /Credit card ••1234/}).click();
     await applyFilter(page);
     await expect(page.getByTestId('insights-filter-trigger')).toContainText('1 card');
     await expect(page.getByTestId('insights-spending')).toContainText(rupees(sumCost(selected)));

@@ -21,6 +21,7 @@ jest.mock('../../../api/ExpenseAPI', () => ({
     getBudgetList: jest.fn().mockResolvedValue([]),
     getTagConfig: jest.fn().mockResolvedValue({tagList: [], legacyTagList: [], excludedTags: []}),
     getDarkModeConfig: jest.fn().mockResolvedValue(false),
+    getPaymentSources: jest.fn().mockResolvedValue([]),
   },
 }));
 

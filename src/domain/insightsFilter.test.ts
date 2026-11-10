@@ -167,10 +167,10 @@ describe('summarizeFilter and mutual exclusion', () => {
 
   it('summarizes paid-from selection', () => {
     expect(paidFromSubtitle(DEFAULT_INSIGHTS_FILTER)).toBe('All');
-    expect(paidFromSubtitle(togglePaymentSource(DEFAULT_INSIGHTS_FILTER, 'HDFC|credit_card|1234'))).toBe('1 selected');
+    expect(paidFromSubtitle(togglePaymentSource(DEFAULT_INSIGHTS_FILTER, 'credit_card|1234'))).toBe('1 selected');
     expect(summarizeFilter({
       ...DEFAULT_INSIGHTS_FILTER,
-      paymentSourceKeys: ['HDFC|credit_card|1234'],
+      paymentSourceKeys: ['credit_card|1234'],
     })).toBe('1 Month · Days · Median · 1 card');
   });
 

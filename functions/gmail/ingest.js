@@ -27,6 +27,8 @@ function emptyIngestStats() {
     untagged: 0,
     ignored: 0,
     geminiErrors: {},
+    paymentSourceFound: 0,
+    paymentSourceMissing: 0,
   };
 }
 
@@ -66,6 +68,12 @@ function recordIngestResult(stats, result) {
     } else {
       stats.untagged += 1;
     }
+    const source = result.expense && result.expense.paymentSource;
+    if (source && source.kind !== 'unknown' && source.last4) {
+      stats.paymentSourceFound += 1;
+    } else {
+      stats.paymentSourceMissing += 1;
+    }
   }
 }
 
@@ -93,6 +101,10 @@ function tagsConfigPath(uid) {
   return `users/${uid}/config/tags`;
 }
 
+function paymentSourcesPath(uid) {
+  return `users/${uid}/config/paymentSources`;
+}
+
 function dedupeRulesPath(uid) {
   return `users/${uid}/config/dedupeRules`;
 }
@@ -104,6 +116,7 @@ function ingestDocPaths(uid, messageId) {
     gmailPrivatePath(uid),
     emailParseBanksPath(uid),
     tagsConfigPath(uid),
+    paymentSourcesPath(uid),
     dedupeRulesPath(uid),
   ];
 }
@@ -201,9 +214,22 @@ async function saveParsedExpense(db, uid, message, parsed, tagList, nowMs, extra
   if (typeof parsed.confidence === 'number' && !isNaN(parsed.confidence)) {
     expense.geminiConfidence = parsed.confidence;
   }
+  const paymentSource = parse.normalizePaymentSource(parsed.paymentSource);
+  if (paymentSource && (paymentSource.kind !== 'unknown' || paymentSource.last4)) {
+    expense.paymentSource = paymentSource;
+  }
   const batch = db.batch();
   batch.create(processedIdRef(db, uid, messageId), {mailId: messageId, at: nowMs});
   batch.create(expenseRef(db, uid, messageId), expense);
+  if (paymentSource && parse.paymentSourceKey(paymentSource)) {
+    const catalogRef = db.doc(paymentSourcesPath(uid));
+    const catalogSnap = await catalogRef.get();
+    const existing = catalogSnap.exists && Array.isArray(catalogSnap.data().sources)
+      ? catalogSnap.data().sources
+      : [];
+    const next = parse.upsertPaymentSourceCatalog(existing, paymentSource);
+    batch.set(catalogRef, {sources: next, modifiedDate: nowMs}, {merge: true});
+  }
   try {
     await batch.commit();
   } catch (error) {
@@ -299,7 +325,8 @@ async function parseAndSaveMessage({
   const subject = parse.getMailSubject(message);
   const text = parse.messagePlainText(message);
   const haystack = `${subject}\n${text}`;
-  if (!parse.findEmailParseBankMatch(haystack, banks)) {
+  const matchedBank = parse.findEmailParseBankMatch(haystack, banks);
+  if (!matchedBank) {
     return {skipped: true, reason: 'bank', parser: null};
   }
   if (!geminiKey) {
@@ -330,7 +357,7 @@ async function parseAndSaveMessage({
   if (parsed.ignored) {
     return writeIgnoredMarker(db, uid, message.id, nowMs);
   }
-  const saved = await saveParsedExpense(db, uid, message, parsed, tagList || [], nowMs);
+  const saved = await saveParsedExpense(db, uid, message, parsed, tagList || [], nowMs, {matchedBank});
   return {...saved, geminiError: null};
 }
 

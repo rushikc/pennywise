@@ -101,6 +101,8 @@ async function sweepOneUser({
     untagged: result.untagged,
     ignored: result.ignored,
     geminiErrors: result.geminiErrors,
+    paymentSourceFound: result.paymentSourceFound,
+    paymentSourceMissing: result.paymentSourceMissing,
   }));
   return result;
 }

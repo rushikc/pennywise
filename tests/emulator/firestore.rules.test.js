@@ -188,6 +188,20 @@ describe('firestore.rules', () => {
     }));
   });
 
+  it('allows a four-digit paymentSource last4 and denies longer last4', async () => {
+    const db = authed(owner);
+    await assertSucceeds(db.doc('users/uid-owner/expense/card-ok').set({
+      cost: 20,
+      vendor: 'B',
+      paymentSource: {kind: 'credit_card', last4: '1234'},
+    }));
+    await assertFails(db.doc('users/uid-owner/expense/card-bad').set({
+      cost: 20,
+      vendor: 'B',
+      paymentSource: {kind: 'credit_card', last4: '12345'},
+    }));
+  });
+
   it('matches allowlist ids in lowercase', async () => {
     const mixed = testEnv.authenticatedContext('uid-mixed', {
       email: 'Owner@Example.com',

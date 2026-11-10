@@ -20,15 +20,19 @@ function loadParse() {
 }
 
 function parseArgs(argv) {
-  const args = {apply: false, email: '', since: ''};
+  const args = {apply: false, stripBank: false, email: '', since: '', limit: 0};
   for (let i = 2; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '--apply') {
       args.apply = true;
+    } else if (token === '--strip-bank') {
+      args.stripBank = true;
     } else if (token === '--email') {
       args.email = argv[++i] || '';
     } else if (token === '--since') {
       args.since = argv[++i] || '';
+    } else if (token === '--limit') {
+      args.limit = Number(argv[++i] || 0);
     }
   }
   return args;

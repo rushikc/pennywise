@@ -1,10 +1,11 @@
-import {Budget, Expense, TagConfig, VendorTag} from '../Types';
+import {Budget, Expense, PaymentSourceCatalogEntry, TagConfig, VendorTag} from '../Types';
 import dayjs from 'dayjs';
 import {getDateMonth, sortByKey} from '../utility/utility';
 import {ExpenseAPI} from '../api/ExpenseAPI';
 import {getDataMode} from './login/dataMode';
-import {setAppLoadError, setBudgetList, setExpenseState, setTagConfig} from '../store/expenseActions';
+import {setAppLoadError, setBudgetList, setExpenseState, setPaymentSources, setTagConfig} from '../store/expenseActions';
 import {displayTag, groupKey, primaryTag, readTags, tagListStatus} from '../domain/tags';
+import {matchesPaymentSourceFilter, migratePaymentSourceCatalog} from '../domain/paymentSource';
 
 // Define date range options
 export type DateRange = '1d' | '7d' | '14d' | '30d' | '60d' | '90d' | '180d' | '366d' | '732d' | '1800d';
@@ -29,11 +30,13 @@ export const loadInitialAppData = async (overrideLastDate?: number) => {
     budgetResult: Budget[],
     tagConfig: TagConfig,
     darkMode: boolean,
+    paymentSources: PaymentSourceCatalogEntry[],
   ) => {
     const expenseList = sortByKey(expenseResult, 'date');
     setExpenseState(expenseList, vendorTagResult, darkMode);
     setBudgetList(budgetResult);
     setTagConfig(tagConfig);
+    setPaymentSources(migratePaymentSourceCatalog(paymentSources));
   };
 
   try {
@@ -43,24 +46,26 @@ export const loadInitialAppData = async (overrideLastDate?: number) => {
 
     if (overrideLastDate !== undefined) {
       const expenseResult = await ExpenseAPI.getExpenseList(overrideLastDate);
-      const [vendorTagResult, budgetResult, tagConfig, darkMode] = await Promise.all([
+      const [vendorTagResult, budgetResult, tagConfig, darkMode, paymentSources] = await Promise.all([
         ExpenseAPI.getVendorTagList(overrideLastDate),
         ExpenseAPI.getBudgetList(overrideLastDate),
         ExpenseAPI.getTagConfig(),
         ExpenseAPI.getDarkModeConfig(),
+        ExpenseAPI.getPaymentSources(),
       ]);
-      applyResults(vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode);
+      applyResults(vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode, paymentSources);
       return;
     }
 
-    const [vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode] = await Promise.all([
+    const [vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode, paymentSources] = await Promise.all([
       ExpenseAPI.getVendorTagList(),
       ExpenseAPI.getExpenseList(),
       ExpenseAPI.getBudgetList(),
       ExpenseAPI.getTagConfig(),
       ExpenseAPI.getDarkModeConfig(),
+      ExpenseAPI.getPaymentSources(),
     ]);
-    applyResults(vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode);
+    applyResults(vendorTagResult, expenseResult, budgetResult, tagConfig, darkMode, paymentSources);
   } catch (error) {
     const message = error instanceof Error && error.message
       ? error.message
@@ -185,6 +190,13 @@ export const searchExpenses = (
       (expense.description && expense.description.toLowerCase().includes(searchTermLower))
     );
   });
+};
+
+export const filterExpensesByPaymentSource = (
+  expenses: Expense[],
+  selectedKeys: string[],
+): Expense[] => {
+  return expenses.filter((expense) => matchesPaymentSourceFilter(expense.paymentSource, selectedKeys));
 };
 
 // Group expenses based on selected grouping option

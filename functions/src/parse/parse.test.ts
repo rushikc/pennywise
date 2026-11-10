@@ -90,6 +90,35 @@ describe('normalizeGeminiExpense', () => {
   it('trims vendor', () => {
     assert.equal(normalizeGeminiExpense({...valid, vendor: '  Shop  '}).vendor, 'Shop');
   });
+
+  it('normalises paymentSource last4 and drops extra digits', () => {
+    const kept = normalizeGeminiExpense({
+      ...valid,
+      paymentSource: {kind: 'credit_card', last4: 'XX1234'},
+    });
+    assert.deepEqual(kept.paymentSource, {kind: 'credit_card', last4: '1234'});
+    const dropped = normalizeGeminiExpense({
+      ...valid,
+      paymentSource: {kind: 'credit_card', last4: '12345'},
+    });
+    assert.equal(dropped.paymentSource && dropped.paymentSource.last4, undefined);
+    const stripped = normalizeGeminiExpense({
+      ...valid,
+      paymentSource: {
+        kind: 'credit_card',
+        last4: 'XX5667',
+        bank: 'HDFC',
+        upiHandle: 'pay@okhdfcbank',
+      },
+    });
+    assert.deepEqual(stripped.paymentSource, {kind: 'credit_card', last4: '5667'});
+    assert.equal('bank' in (stripped.paymentSource || {}), false);
+    assert.equal('upiHandle' in (stripped.paymentSource || {}), false);
+    assert.equal(isValidExpenseGeminiShape({
+      ...valid,
+      paymentSource: {kind: 'credit_card', last4: '12345'},
+    }), true);
+  });
 });
 
 describe('findEmailParseBankMatch', () => {
