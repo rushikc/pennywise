@@ -3,31 +3,85 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {validateExpense} from './geminiShape';
+import {GEMINI_COST_TYPES, GEMINI_TYPES, validateGeminiResponse} from './geminiShape';
+import type {GeminiParseResult} from './geminiShape';
+import type {VendorHint} from './vendorKey';
 
-export const GEMINI_PROMPT = `Analyze this email and return a JSON object.
-    Keys: "cost" (number), "costType" ("debit" or "credit"), "vendor" (name or UPI ID), "type" (upi, credit-card, e-mandate etc.).
-    Note: usually if it's upi, you will see upi id like abc@ybl, xyz@paytm, etc
-    Note: if it's credit card, you see text like "Credit Card ending 1234"
-    
-    IMPORTANT: If it is not an expense or transaction mail from bank, return null.`;
+export const GEMINI_MODEL = 'gemini-3-flash-preview';
+
+export const GEMINI_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    isTransaction: {type: 'BOOLEAN'},
+    cost: {type: 'NUMBER', nullable: true},
+    costType: {type: 'STRING', nullable: true, enum: [...GEMINI_COST_TYPES]},
+    vendor: {type: 'STRING', nullable: true},
+    type: {type: 'STRING', nullable: true, enum: [...GEMINI_TYPES]},
+    tags: {type: 'ARRAY', items: {type: 'STRING'}},
+    confidence: {type: 'NUMBER', nullable: true},
+  },
+  required: ['isTransaction'],
+};
+
+export type GeminiPromptInput = {
+  subject: string;
+  text: string;
+  tagList?: string[] | null;
+  vendorHints?: VendorHint[] | null;
+};
+
+export type GeminiCallFail = {
+  kind: 'fail';
+  status: string;
+  retryable: boolean;
+};
+
+export type GeminiCallOk = {
+  kind: 'ok';
+  body: unknown;
+};
+
+export type GeminiCallResult = GeminiCallOk | GeminiCallFail;
+
+export function buildGeminiPrompt({
+  subject,
+  text,
+  tagList,
+  vendorHints,
+}: GeminiPromptInput): string {
+  const tags = Array.isArray(tagList) ? tagList.filter((item) => typeof item === 'string') : [];
+  const hints = Array.isArray(vendorHints) ? vendorHints : [];
+  const hintLines = hints.map((hint) => `- ${hint.vendor}: ${hint.tag}`).join('\n');
+  return [
+    'Analyze this Indian bank or card alert email and return JSON matching the schema.',
+    'Amounts are in INR. Alerts look like HDFC or SBI UPI, card, mandate, ATM, or net-banking notices.',
+    'isTransaction is true only for a completed debit or credit. OTP, statements, promos, mandate setup, and failed transactions are not expenses (isTransaction false). Other fields may be null then.',
+    'vendor is the human merchant or payee name, not wrapped in brackets. Include the UPI id only when there is no name.',
+    'costType is debit or credit. type is one of upi, credit-card, debit-card, e-mandate, net-banking, atm, other.',
+    'tags has 0-3 entries, primary first, chosen from the user tag list. Return [] when unsure instead of guessing.',
+    'Credit card bill payments and person-to-person loan transfers get a tag only when that tag exists on the user list.',
+    `User tag list: ${JSON.stringify(tags)}`,
+    'Previous tags for similar vendors — prefer these when the merchant clearly matches:',
+    hintLines || '(none)',
+    `Email Subject: ${subject || ''}`,
+    `Email: ${text || ''}`,
+  ].join('\n');
+}
 
 export async function callGemini(
-  text: string,
-  subject: string,
+  prompt: string,
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
   onStatus?: (status: string) => void,
-): Promise<unknown> {
+): Promise<GeminiCallResult> {
   const url =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent';
-  const prompt = `${GEMINI_PROMPT}
-
-    Email Subject: ${subject}
-    Email: ${text}`;
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
   const payload = {
     contents: [{parts: [{text: prompt}]}],
-    generation_config: {response_mime_type: 'application/json'},
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: GEMINI_RESPONSE_SCHEMA,
+    },
   };
   let response: Response;
   try {
@@ -39,32 +93,36 @@ export async function callGemini(
       },
       body: JSON.stringify(payload),
     });
-  } catch (error) {
+  } catch {
     if (onStatus) {
       onStatus('network');
     }
-    throw error;
+    return {kind: 'fail', status: 'network', retryable: false};
   }
   if (!response.ok) {
+    const status = String(response.status);
     if (onStatus) {
-      onStatus(String(response.status));
+      onStatus(status);
     }
-    return null;
+    return {kind: 'fail', status, retryable: false};
   }
   const json = await response.json() as {
     candidates?: Array<{content?: {parts?: Array<{text?: string}>}}>;
   };
   const resultText = json.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!resultText) {
-    return null;
+    if (onStatus) {
+      onStatus('empty');
+    }
+    return {kind: 'fail', status: 'empty', retryable: true};
   }
   try {
-    return JSON.parse(resultText);
+    return {kind: 'ok', body: JSON.parse(resultText)};
   } catch {
     if (onStatus) {
       onStatus('badJson');
     }
-    return null;
+    return {kind: 'fail', status: 'badJson', retryable: true};
   }
 }
 
@@ -74,15 +132,26 @@ export async function parseExpenseWithGemini(
   apiKey: string,
   fetchImpl: typeof fetch = fetch,
   onStatus?: (status: string) => void,
-) {
-  const first = await callGemini(text, subject, apiKey, fetchImpl, onStatus);
-  if (first === null) {
+  opts?: {tagList?: string[] | null; vendorHints?: VendorHint[] | null},
+): Promise<GeminiParseResult | null> {
+  const prompt = buildGeminiPrompt({
+    subject,
+    text,
+    tagList: opts?.tagList,
+    vendorHints: opts?.vendorHints,
+  });
+  const first = await callGemini(prompt, apiKey, fetchImpl, onStatus);
+  if (first.kind === 'ok') {
+    const validated = validateGeminiResponse(first.body);
+    if (validated) {
+      return validated;
+    }
+  } else if (!first.retryable) {
     return null;
   }
-  const validated = validateExpense(first, text, subject, apiKey);
-  if (validated) {
-    return validated;
+  const second = await callGemini(prompt, apiKey, fetchImpl, onStatus);
+  if (second.kind !== 'ok') {
+    return null;
   }
-  const second = await callGemini(text, subject, apiKey, fetchImpl, onStatus);
-  return validateExpense(second, text, subject, apiKey);
+  return validateGeminiResponse(second.body);
 }

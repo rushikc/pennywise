@@ -3,75 +3,121 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
+export const GEMINI_COST_TYPES = ['debit', 'credit'] as const;
+export const GEMINI_TYPES = [
+  'upi',
+  'credit-card',
+  'debit-card',
+  'e-mandate',
+  'net-banking',
+  'atm',
+  'other',
+] as const;
+
 export type GeminiExpense = {
   cost: number;
   costType: string;
   vendor: string;
-  type: string | null;
+  type: string;
+  tags: string[];
+  confidence?: number;
 };
 
-export function isValidExpenseGeminiShape(o: unknown): boolean {
+export type GeminiParseResult = {ignored: true} | GeminiExpense;
+
+const COST_TYPE_SET = new Set<string>(GEMINI_COST_TYPES);
+const TYPE_SET = new Set<string>(GEMINI_TYPES);
+
+function asRecord(o: unknown): Record<string, unknown> | null {
   if (o === null || o === undefined) {
-    return false;
+    return null;
   }
   if (typeof o !== 'object' || Array.isArray(o)) {
+    return null;
+  }
+  return o as Record<string, unknown>;
+}
+
+export function isIgnoredGeminiShape(o: unknown): boolean {
+  const rec = asRecord(o);
+  return Boolean(rec) && rec!.isTransaction === false;
+}
+
+export function isValidExpenseGeminiShape(o: unknown): boolean {
+  const rec = asRecord(o);
+  if (!rec) {
     return false;
   }
-  const rec = o as Record<string, unknown>;
-  if (!Object.prototype.hasOwnProperty.call(rec, 'cost') ||
-      !Object.prototype.hasOwnProperty.call(rec, 'costType') ||
-      !Object.prototype.hasOwnProperty.call(rec, 'vendor')) {
+  if (rec.isTransaction !== true) {
     return false;
   }
   const costNum = Number(rec.cost);
   if (isNaN(costNum) || costNum <= 0) {
     return false;
   }
-  const ct = String(rec.costType).toLowerCase().trim();
-  if (ct !== 'debit' && ct !== 'credit') {
+  const ct = String(rec.costType ?? '').toLowerCase().trim();
+  if (!COST_TYPE_SET.has(ct)) {
     return false;
   }
   const vendorStr = rec.vendor === null || rec.vendor === undefined ? '' : String(rec.vendor).trim();
-  return Boolean(vendorStr);
+  if (!vendorStr) {
+    return false;
+  }
+  const type = String(rec.type ?? '').toLowerCase().trim();
+  if (!TYPE_SET.has(type)) {
+    return false;
+  }
+  return Array.isArray(rec.tags);
+}
+
+function normalizeTagsField(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const tags: string[] = [];
+  for (const item of raw) {
+    if (tags.length >= 3) {
+      break;
+    }
+    if (typeof item !== 'string') {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (trimmed) {
+      tags.push(trimmed);
+    }
+  }
+  return tags;
 }
 
 export function normalizeGeminiExpense(o: Record<string, unknown>): GeminiExpense {
-  const rawType = o.type;
-  const type =
-    rawType != null && String(rawType).trim() !== ''
-      ? String(rawType).toLowerCase().trim()
-      : null;
-  return {
+  const expense: GeminiExpense = {
     cost: Number(Number(o.cost).toFixed(2)),
     costType: String(o.costType).toLowerCase().trim(),
     vendor: String(o.vendor).trim(),
-    type,
+    type: String(o.type).toLowerCase().trim(),
+    tags: normalizeTagsField(o.tags),
   };
+  if (typeof o.confidence === 'number' && !isNaN(o.confidence)) {
+    expense.confidence = o.confidence;
+  }
+  return expense;
 }
 
-export function validateExpense(
-  geminiBody: unknown,
-  emailText: string,
-  emailSubject: string,
-  apiKey: string,
-  geminiCaller?: (text: string, subject: string, apiKey: string) => unknown,
-): GeminiExpense | null {
-  if (geminiBody === null) {
+export function validateGeminiResponse(geminiBody: unknown): GeminiParseResult | null {
+  if (geminiBody === null || geminiBody === undefined) {
     return null;
+  }
+  if (isIgnoredGeminiShape(geminiBody)) {
+    return {ignored: true};
   }
   if (isValidExpenseGeminiShape(geminiBody)) {
     return normalizeGeminiExpense(geminiBody as Record<string, unknown>);
   }
-  const retry = geminiCaller;
-  if (!retry) {
-    return null;
-  }
-  const second = retry(emailText, emailSubject, apiKey);
-  if (second === null) {
-    return null;
-  }
-  if (isValidExpenseGeminiShape(second)) {
-    return normalizeGeminiExpense(second as Record<string, unknown>);
-  }
   return null;
+}
+
+/** @deprecated Use validateGeminiResponse. Kept for a single-body validate without retry. */
+export function validateExpense(geminiBody: unknown): GeminiParseResult | null {
+  return validateGeminiResponse(geminiBody);
 }

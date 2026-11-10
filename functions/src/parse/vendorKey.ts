@@ -18,6 +18,13 @@ export type VendorTagMatch = {
   ambiguous?: true;
 };
 
+export type VendorHint = {
+  vendor: string;
+  tag: string;
+};
+
+export const VENDOR_HINT_LIMIT = 40;
+
 type VendorTagEntry = {
   canonical: string;
   parts: VendorParts;
@@ -162,4 +169,38 @@ export function resolveVendorTagTiered(
   }
 
   return null;
+}
+
+function haystackMatchesParts(haystack: string, parts: VendorParts): boolean {
+  if (parts.upiId && haystack.includes(parts.upiId)) {
+    return true;
+  }
+  if (parts.maskedLast4 && parts.handle) {
+    const handle = parts.handle.toUpperCase();
+    if (haystack.includes(parts.maskedLast4) && haystack.includes(handle)) {
+      return true;
+    }
+  }
+  const tokens = parts.name.split(' ').filter((token) => token.length >= 2);
+  return tokens.some((token) => haystack.includes(token));
+}
+
+export function selectVendorHints(
+  emailText: string,
+  vendorTagList: Array<{vendor?: string; tag?: string}> | null | undefined,
+  limit = VENDOR_HINT_LIMIT,
+): VendorHint[] {
+  const haystack = String(emailText || '').toUpperCase();
+  const cap = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : VENDOR_HINT_LIMIT;
+  const hints: VendorHint[] = [];
+  for (const entry of catalog(vendorTagList)) {
+    if (hints.length >= cap) {
+      break;
+    }
+    if (!haystackMatchesParts(haystack, entry.parts)) {
+      continue;
+    }
+    hints.push({vendor: entry.canonical, tag: entry.tag});
+  }
+  return hints;
 }

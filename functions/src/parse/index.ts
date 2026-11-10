@@ -9,6 +9,5 @@ export * from './geminiShape';
 export * from './bankMatch';
 export * from './vendor';
 export * from './vendorKey';
-export * from './regexParse';
 export * from './gemini';
 export * from './tags';

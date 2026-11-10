@@ -6,6 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildGeminiPrompt,
   callGemini,
   canonicalizeVendor,
   extractEmailAddress,
@@ -21,12 +22,20 @@ import {
   isValidExpenseGeminiShape,
   mailDateFromMessage,
   normalizeGeminiExpense,
-  parseExpenseWithRegex,
   resolveVendorTag,
-  validateExpense,
+  selectVendorHints,
+  validateGeminiResponse,
 } from './index';
 
-const valid = {cost: 10.5, costType: 'debit', vendor: 'Shop'};
+const valid = {
+  isTransaction: true,
+  cost: 10.5,
+  costType: 'debit',
+  vendor: 'Shop',
+  type: 'upi',
+  tags: ['food'],
+  confidence: 0.9,
+};
 
 describe('isValidExpenseGeminiShape', () => {
   it('accepts a valid debit expense', () => {
@@ -61,11 +70,21 @@ describe('normalizeGeminiExpense', () => {
     assert.equal(normalizeGeminiExpense({...valid, cost: 10.999}).cost, 11);
   });
 
-  it('lowercases costType and type, and blanks type to null', () => {
+  it('lowercases costType and type', () => {
     const n = normalizeGeminiExpense({...valid, costType: ' CREDIT ', type: ' UPI '});
     assert.equal(n.costType, 'credit');
     assert.equal(n.type, 'upi');
-    assert.equal(normalizeGeminiExpense({...valid, type: '  '}).type, null);
+  });
+
+  it('trims tags to three and keeps a numeric confidence', () => {
+    const n = normalizeGeminiExpense({
+      ...valid,
+      tags: ['food', 'snacks', 'drinks', 'extra'],
+      confidence: 0.86,
+    });
+    assert.deepEqual(n.tags, ['food', 'snacks', 'drinks']);
+    assert.equal(n.confidence, 0.86);
+    assert.equal(normalizeGeminiExpense({...valid, confidence: 'high'}).confidence, undefined);
   });
 
   it('trims vendor', () => {
@@ -206,56 +225,58 @@ describe('mailDateFromMessage', () => {
   });
 });
 
-describe('validateExpense retry', () => {
-  it('does not retry when the first body is null', () => {
-    let calls = 0;
-    const result = validateExpense(null, 't', 's', 'k', () => {
-      calls += 1;
-      return valid;
-    });
-    assert.equal(result, null);
-    assert.equal(calls, 0);
+describe('validateGeminiResponse', () => {
+  it('returns ignored when isTransaction is false', () => {
+    assert.deepEqual(validateGeminiResponse({isTransaction: false, cost: null}), {ignored: true});
   });
 
-  it('does not retry when the first body is valid', () => {
-    let calls = 0;
-    const result = validateExpense(valid, 't', 's', 'k', () => {
-      calls += 1;
-      return valid;
-    });
-    assert.equal(result?.vendor, 'Shop');
-    assert.equal(calls, 0);
+  it('rejects a bad costType, non-positive cost, empty vendor, and non-array tags', () => {
+    assert.equal(validateGeminiResponse({...valid, costType: 'transfer'}), null);
+    assert.equal(validateGeminiResponse({...valid, cost: 0}), null);
+    assert.equal(validateGeminiResponse({...valid, vendor: '  '}), null);
+    assert.equal(validateGeminiResponse({...valid, tags: 'food'}), null);
   });
 
-  it('retries once when the first body is invalid then valid', () => {
-    let calls = 0;
-    const result = validateExpense({cost: 0, costType: 'debit', vendor: 'X'}, 't', 's', 'k', () => {
-      calls += 1;
-      return valid;
-    });
-    assert.equal(result?.cost, 10.5);
-    assert.equal(calls, 1);
+  it('accepts more than three tags and trims them', () => {
+    const result = validateGeminiResponse({...valid, tags: ['a', 'b', 'c', 'd']});
+    assert.ok(result && !('ignored' in result));
+    if (result && !('ignored' in result)) {
+      assert.deepEqual(result.tags, ['a', 'b', 'c']);
+    }
   });
 
-  it('returns null after an invalid retry', () => {
-    const result = validateExpense(
-      {vendor: 'X'},
-      't',
-      's',
-      'k',
-      () => ({vendor: 'still-bad'}),
-    );
-    assert.equal(result, null);
+  it('normalises a bracketed vendor via canonicalizeVendor', () => {
+    const result = validateGeminiResponse({
+      ...valid,
+      vendor: 'ACME STORE (UPI: x@bank)',
+    });
+    assert.ok(result && !('ignored' in result));
+    if (result && !('ignored' in result)) {
+      assert.equal(canonicalizeVendor(result.vendor), 'ACME STORE X@BANK');
+    }
   });
 });
 
-describe('regex parse', () => {
-  it('parses an HDFC credit card debit', () => {
-    const text = 'Rs.1,234.50 is debited from your HDFC Bank Credit Card ending 1234 towards AMAZON on 01-01-26';
-    const parsed = parseExpenseWithRegex(text);
-    assert.equal(parsed?.cost, 1234.5);
-    assert.equal(parsed?.type, 'credit-card');
-    assert.equal(parsed?.vendor, 'AMAZON');
+describe('buildGeminiPrompt and vendor hints', () => {
+  it('includes the tag list and only relevant capped hints', () => {
+    const text = 'Paid CAFE AMUDHAM via 9999@ybl';
+    const hints = selectVendorHints(text, [
+      {vendor: 'CAFE AMUDHAM', tag: 'food'},
+      {vendor: 'UNRELATED MART', tag: 'groceries'},
+      {vendor: 'PAYEE ****9999@ybl', tag: 'snacks'},
+    ]);
+    assert.deepEqual(hints.map((item) => item.vendor).sort(), ['CAFE AMUDHAM', 'PAYEE ****9999@YBL'].sort());
+    const many = Array.from({length: 50}, (_, index) => ({vendor: `CAFE ${index}`, tag: 'food'}));
+    assert.equal(selectVendorHints('CAFE bill', many, 40).length, 40);
+    const prompt = buildGeminiPrompt({
+      subject: 'alert',
+      text,
+      tagList: ['food', 'rent'],
+      vendorHints: hints,
+    });
+    assert.match(prompt, /"food","rent"/);
+    assert.match(prompt, /CAFE AMUDHAM/);
+    assert.doesNotMatch(prompt, /UNRELATED MART/);
   });
 });
 
@@ -294,107 +315,103 @@ describe('messagePlainText', () => {
   });
 });
 
-describe('HDFC regex table', () => {
-  const account = 'XX1234';
-  const vpa = 'city.cafe@oksbi';
-
-  it('parses a large HDFC debit and keeps the vendor case trimmed', () => {
-    const text = `Rs.1,00,000.50 is debited from your HDFC Bank Credit Card ending ${account} towards  City Cafe  on 01-01-26`;
-    const parsed = parseExpenseWithRegex(text);
-    assert.equal(parsed?.cost, 100000.5);
-    assert.equal(parsed?.costType, 'debit');
-    assert.equal(parsed?.vendor, 'City Cafe');
-  });
-
-  it('parses a UPI debit VPA and a UPI credit', () => {
-    const debit = parseExpenseWithRegex(
-      `Your UPI transaction Ref 998877 Rs.250.00 has been debited from VPA ${vpa} on 01-01-26`,
-    );
-    assert.equal(debit?.cost, 250);
-    assert.equal(debit?.vendor, vpa);
-    assert.equal(debit?.type, 'upi');
-    const credit = parseExpenseWithRegex(
-      `Your UPI transaction Ref 998877 .80.00 is successfully credited to VPA ${vpa} on 01-01-26`,
-    );
-    assert.equal(credit?.cost, 80);
-    assert.equal(credit?.costType, 'credit');
-    assert.equal(credit?.vendor, vpa);
-  });
-
-  it('parses an INR e-mandate amount', () => {
-    const parsed = parseExpenseWithRegex(
-      'E-mandate has been successfully paid. Your Netflix bill Amount: INR 499.00 Date 01-01-26',
-    );
-    assert.equal(parsed?.cost, 499);
-    assert.equal(parsed?.type, 'e-mandate');
-    assert.equal(parsed?.vendor, 'Netflix');
-  });
-
-  it('fails when the amount is missing', () => {
-    const text = `debited from your HDFC Bank Credit Card ending ${account} towards AMAZON on 01-01-26`;
-    assert.equal(parseExpenseWithRegex(text), null);
-  });
-
-  it('does not log the synthetic account or VPA', () => {
-    const logs: string[] = [];
-    const methods = ['log', 'info', 'warn', 'error'] as const;
-    const originals = methods.map((method) => console[method]);
-    methods.forEach((method) => {
-      console[method] = (...args: unknown[]) => {
-        logs.push(args.map((arg) => String(arg)).join(' '));
-      };
-    });
-    try {
-      parseExpenseWithRegex(
-        `Rs.10.00 is debited from your HDFC Bank Credit Card ending ${account} towards ${vpa} on 01-01-26`,
-      );
-    } finally {
-      methods.forEach((method, index) => {
-        console[method] = originals[index];
-      });
-    }
-    const blob = logs.join('\n');
-    assert.equal(blob.includes(account), false);
-    assert.equal(blob.includes(vpa), false);
-  });
-});
-
 describe('mocked Gemini parse', () => {
-  function geminiResponse(body: unknown, ok = true) {
-    return async () => ({
-      ok,
-      json: async () => ({
-        candidates: [{content: {parts: [{text: typeof body === 'string' ? body : JSON.stringify(body)}]}}],
-      }),
-    });
+  function geminiResponse(body: unknown, ok = true, status = ok ? 200 : 500) {
+    return async (_url?: string, init?: {body?: string}) => {
+      if (init && init.body) {
+        const payload = JSON.parse(init.body) as {generationConfig?: unknown; contents?: unknown};
+        assert.ok(payload.generationConfig);
+        assert.ok((payload.generationConfig as {responseSchema?: unknown}).responseSchema);
+      }
+      return {
+        ok,
+        status,
+        json: async () => ({
+          candidates: [{content: {parts: [{text: typeof body === 'string' ? body : JSON.stringify(body)}]}}],
+        }),
+      };
+    };
   }
 
-  it('calls Gemini when the regex misses a refund', async () => {
-    const text = 'SBI reversal of ₹50.00 to shop@oksbi was refunded';
-    assert.equal(parseExpenseWithRegex(text), null);
+  it('parses a credit refund and includes the tag list in the request', async () => {
+    let body = '';
+    const parsed = await parseExpenseWithGemini(
+      'SBI reversal of ₹50.00 to shop@oksbi was refunded',
+      'alert',
+      'key',
+      async (_url, init) => {
+        body = String(init && init.body);
+        return geminiResponse({
+          isTransaction: true,
+          cost: 50,
+          costType: 'credit',
+          vendor: 'shop',
+          type: 'upi',
+          tags: ['food'],
+        })();
+      },
+      undefined,
+      {tagList: ['food', 'rent']},
+    );
+    assert.ok(parsed && !('ignored' in parsed));
+    if (parsed && !('ignored' in parsed)) {
+      assert.equal(parsed.costType, 'credit');
+      assert.equal(parsed.cost, 50);
+    }
+    assert.match(body, /responseSchema/);
+    assert.match(body, /food/);
+    assert.match(body, /rent/);
+  });
+
+  it('retries once on an invalid shape then succeeds', async () => {
     let calls = 0;
-    const parsed = await parseExpenseWithGemini(text, 'alert', 'key', async () => {
+    const parsed = await parseExpenseWithGemini('t', 's', 'key', async () => {
       calls += 1;
-      return geminiResponse({cost: 50, costType: 'credit', vendor: 'shop', type: 'upi'})();
+      if (calls === 1) {
+        return geminiResponse({isTransaction: true, cost: 0, costType: 'debit', vendor: 'X', type: 'upi', tags: []})();
+      }
+      return geminiResponse(valid)();
     });
+    assert.equal(calls, 2);
+    assert.ok(parsed && !('ignored' in parsed));
+  });
+
+  it('does not retry on HTTP 429', async () => {
+    let calls = 0;
+    const statuses: string[] = [];
+    const parsed = await parseExpenseWithGemini('t', 's', 'key', async () => {
+      calls += 1;
+      return geminiResponse('', false, 429)();
+    }, (code) => statuses.push(code));
     assert.equal(calls, 1);
-    assert.equal(parsed?.costType, 'credit');
-    assert.equal(parsed?.cost, 50);
+    assert.equal(parsed, null);
+    assert.deepEqual(statuses, ['429']);
   });
 
-  it('fails geminiShape on malformed JSON', async () => {
-    const parsed = await parseExpenseWithGemini('no bank markers', 'alert', 'key', geminiResponse('{bad'));
+  it('does not throw on network failure', async () => {
+    const statuses: string[] = [];
+    const parsed = await parseExpenseWithGemini('t', 's', 'key', async () => {
+      throw new Error('offline');
+    }, (code) => statuses.push(code));
     assert.equal(parsed, null);
+    assert.deepEqual(statuses, ['network']);
   });
 
-  it('records a parse failure when Gemini errors', async () => {
-    const parsed = await parseExpenseWithGemini('no bank markers', 'alert', 'key', geminiResponse('', false));
-    assert.equal(parsed, null);
+  it('returns ignored for a non-transaction', async () => {
+    const parsed = await parseExpenseWithGemini('otp', 's', 'key', geminiResponse({isTransaction: false}));
+    assert.deepEqual(parsed, {ignored: true});
   });
 });
 
 describe('callGemini status reporting', () => {
-  const body = {cost: 10, costType: 'debit', vendor: 'Shop', type: 'upi'};
+  const body = {
+    isTransaction: true,
+    cost: 10,
+    costType: 'debit',
+    vendor: 'Shop',
+    type: 'upi',
+    tags: [],
+  };
 
   function response(status: number, text: string, ok = status >= 200 && status < 300) {
     return async () => ({
@@ -406,24 +423,35 @@ describe('callGemini status reporting', () => {
 
   it('returns the parsed body on OK and reports no status', async () => {
     const statuses: string[] = [];
-    const value = await callGemini('t', 's', 'k', response(200, JSON.stringify(body)), (s) => statuses.push(s));
-    assert.deepEqual(value, body);
+    const value = await callGemini('prompt', 'k', response(200, JSON.stringify(body)), (s) => statuses.push(s));
+    assert.equal(value.kind, 'ok');
+    if (value.kind === 'ok') {
+      assert.deepEqual(value.body, body);
+    }
     assert.deepEqual(statuses, []);
   });
 
-  it('returns null for 429, 403 and 500 and reports the status', async () => {
+  it('fails without retry for 429, 403 and 500 and reports the status', async () => {
     for (const status of [429, 403, 500]) {
       const statuses: string[] = [];
-      const value = await callGemini('t', 's', 'k', response(status, '', false), (s) => statuses.push(s));
-      assert.equal(value, null);
+      const value = await callGemini('prompt', 'k', response(status, '', false), (s) => statuses.push(s));
+      assert.equal(value.kind, 'fail');
+      if (value.kind === 'fail') {
+        assert.equal(value.retryable, false);
+        assert.equal(value.status, String(status));
+      }
       assert.deepEqual(statuses, [String(status)]);
     }
   });
 
-  it('returns null for bad JSON and reports badJson', async () => {
+  it('marks bad JSON as retryable', async () => {
     const statuses: string[] = [];
-    const value = await callGemini('t', 's', 'k', response(200, '{bad'), (s) => statuses.push(s));
-    assert.equal(value, null);
+    const value = await callGemini('prompt', 'k', response(200, '{bad'), (s) => statuses.push(s));
+    assert.equal(value.kind, 'fail');
+    if (value.kind === 'fail') {
+      assert.equal(value.status, 'badJson');
+      assert.equal(value.retryable, true);
+    }
     assert.deepEqual(statuses, ['badJson']);
   });
 });
