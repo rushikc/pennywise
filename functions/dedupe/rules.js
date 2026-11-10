@@ -121,13 +121,47 @@ function sameVendor(a, b) {
     String(b.vendor || '').trim().toUpperCase();
 }
 
+const E_MANDATE_TAG = 'e-mandate';
+
 /**
- * Deterministic survivor: earliest date, tie-break on id.
+ * True when the expense carries the e-mandate tag (tags array or legacy `tag`).
+ * @param {Expense} expense
+ * @returns {boolean}
+ */
+function isEMandateExpense(expense) {
+  return readTags(expense).some((tag) => sameTag(tag, E_MANDATE_TAG));
+}
+
+/**
+ * When exactly one side is e-mandate-tagged, keep the other (the charge alert).
+ * @param {Expense} a
+ * @param {Expense} b
+ * @returns {{keep: Expense, drop: Expense}|null}
+ */
+function preferNonEMandate(a, b) {
+  const aMandate = isEMandateExpense(a);
+  const bMandate = isEMandateExpense(b);
+  if (aMandate && !bMandate) {
+    return {keep: b, drop: a};
+  }
+  if (bMandate && !aMandate) {
+    return {keep: a, drop: b};
+  }
+  return null;
+}
+
+/**
+ * Deterministic survivor: a non-e-mandate expense beats an e-mandate one,
+ * then earliest date, tie-break on id.
  * @param {Expense} a
  * @param {Expense} b
  * @returns {{keep: Expense, drop: Expense}}
  */
 function pickSurvivor(a, b) {
+  const preferred = preferNonEMandate(a, b);
+  if (preferred) {
+    return preferred;
+  }
   if (a.date < b.date) {
     return {keep: a, drop: b};
   }
@@ -223,7 +257,7 @@ function detect(expenses, rulesetOverride) {
             rule: `alias:${group.entity}`,
             keep,
             drop,
-            deltaMinutes: Math.round((drop.date - keep.date) / 60000),
+            deltaMinutes: Math.round(Math.abs(drop.date - keep.date) / 60000),
             confidence: 'high',
           });
           break;
@@ -363,8 +397,13 @@ function detect(expenses, rulesetOverride) {
  * @returns {string|undefined}
  */
 function mergedTags(keep, drop) {
-  const primary = primaryTag(keep) || primaryTag(drop);
-  const {tags} = normalizeTags(primary, [...extraTags(keep), ...extraTags(drop)]);
+  const keepIsMandate = isEMandateExpense(keep);
+  const notMandate = (tag) => keepIsMandate || !sameTag(tag, E_MANDATE_TAG);
+  const dropExtras = extraTags(drop).filter(notMandate);
+  const dropPrimaryRaw = primaryTag(drop);
+  const dropPrimary = dropPrimaryRaw && notMandate(dropPrimaryRaw) ? dropPrimaryRaw : dropExtras[0];
+  const primary = primaryTag(keep) || dropPrimary;
+  const {tags} = normalizeTags(primary, [...extraTags(keep), ...dropExtras]);
   const description = normalizeDescription(keep && keep.description) ||
     normalizeDescription(drop && drop.description);
   const result = {tags};
@@ -386,6 +425,9 @@ module.exports = {
   resolveAliasEntity,
   resolveRail,
   pickSurvivor,
+  preferNonEMandate,
+  isEMandateExpense,
+  E_MANDATE_TAG,
   violatesDistinctTags,
   defaultRules,
 };

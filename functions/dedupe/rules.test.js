@@ -382,3 +382,52 @@ describe('dedupe rules engine fixture', {skip: !hasFixture}, () => {
     assert.ok(inflation >= 95000, `expected inflation >=95000, got ${inflation}`);
   });
 });
+
+describe('e-mandate survivor preference', () => {
+  const charge = () => exp({id: 'z-charge', type: 'credit-card', date: t0 + 3000, tags: ['subscribe', 'entertainment']});
+  const mandate = () => exp({id: 'a-mandate', type: 'e-mandate', date: t0, tags: ['e-mandate', 'subscribe']});
+
+  it('keeps the charge alert when the e-mandate expense comes first', () => {
+    const {pairs} = detect([mandate(), charge()], defaultRules);
+    assert.equal(pairs.length, 1);
+    assert.equal(pairs[0].keep.id, 'z-charge');
+    assert.equal(pairs[0].drop.id, 'a-mandate');
+    assert.equal(pairs[0].rule, 'alias:netflix');
+  });
+
+  it('keeps the charge alert when the e-mandate expense comes second', () => {
+    const {pairs} = detect([charge(), mandate()], defaultRules);
+    assert.equal(pairs.length, 1);
+    assert.equal(pairs[0].keep.id, 'z-charge');
+    assert.equal(pairs[0].drop.id, 'a-mandate');
+  });
+
+  it('pickSurvivor honours the legacy tag field and both argument orders', () => {
+    const legacy = exp({id: 'a-legacy', date: t0, tag: 'E-Mandate'});
+    const other = exp({id: 'b-other', date: t0 + 1000, tag: 'subscribe'});
+    assert.equal(pickSurvivor(legacy, other).keep.id, 'b-other');
+    assert.equal(pickSurvivor(other, legacy).keep.id, 'b-other');
+  });
+
+  it('falls back to date and id when both or neither are e-mandate', () => {
+    const a = exp({id: 'a', date: t0, tags: ['e-mandate']});
+    const b = exp({id: 'b', date: t0 + 1000, tags: ['e-mandate']});
+    assert.equal(pickSurvivor(b, a).keep.id, 'a');
+    const c = exp({id: 'c', date: t0, tags: ['food']});
+    const d = exp({id: 'd', date: t0 + 1000, tags: []});
+    assert.equal(pickSurvivor(d, c).keep.id, 'c');
+  });
+
+  it('mergedTags never carries e-mandate onto the kept charge alert', () => {
+    const merged = mergedTags(charge(), mandate());
+    assert.ok(!merged.tags.some((tag) => tag.toLowerCase() === 'e-mandate'));
+    assert.deepEqual(merged.tags, ['subscribe', 'entertainment']);
+    const untaggedKeep = mergedTags(exp({id: 'k', tags: []}), mandate());
+    assert.deepEqual(untaggedKeep.tags, ['subscribe']);
+  });
+
+  it('mergedTags keeps e-mandate when the kept expense is itself e-mandate', () => {
+    const merged = mergedTags(mandate(), exp({id: 'x', tags: ['e-mandate', 'bills']}));
+    assert.equal(merged.tags[0], 'e-mandate');
+  });
+});

@@ -90,3 +90,13 @@ describe('mergeRuleset', () => {
     assert.ok(merged.aliasGroups.length > 0);
   });
 });
+
+describe('pickReviewSurvivor e-mandate preference', () => {
+  it('keeps the non-e-mandate expense in either order, even when it is later', () => {
+    const mandate = {id: 'm', date: 10, tags: ['e-mandate', 'subscribe']};
+    const charge = {id: 'c', date: 20, tags: ['subscribe']};
+    assert.equal(pickReviewSurvivor(mandate, charge).keep.id, 'c');
+    assert.equal(pickReviewSurvivor(charge, mandate).keep.id, 'c');
+    assert.equal(pickReviewSurvivor({id: 'l', date: 10, tag: 'e-mandate'}, charge).drop.id, 'l');
+  });
+});

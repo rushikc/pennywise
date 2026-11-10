@@ -28,6 +28,7 @@ function shouldScanExpense(data) {
  * @returns {boolean}
  */
 const {readTags, normalizeDescription} = require('../lib/parse/tags');
+const {preferNonEMandate} = require('./rules');
 
 function tagsEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -54,12 +55,17 @@ function shouldWriteKeepTag(keep, inheritedTag) {
 }
 
 /**
- * Review-tier survivor: earlier date, tie keeps `a` (no id tie-break).
+ * Review-tier survivor: a non-e-mandate expense beats an e-mandate one,
+ * then earlier date, tie keeps `a` (no id tie-break).
  * @param {object} a
  * @param {object} b
  * @returns {{keep: object, drop: object}}
  */
 function pickReviewSurvivor(a, b) {
+  const preferred = preferNonEMandate(a, b);
+  if (preferred) {
+    return preferred;
+  }
   if (a.date <= b.date) {
     return {keep: a, drop: b};
   }
