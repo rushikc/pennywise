@@ -36,6 +36,7 @@ type SeedExpense = {
   cost: number;
   date: number;
   tags?: string[];
+  paymentSource?: {kind?: string; last4?: string; bank?: string};
 };
 
 const seedExpenses: SeedExpense[] = JSON.parse(
@@ -173,34 +174,105 @@ test.describe('insights', () => {
 
     await page.goto('/stats');
     await openFilter(page);
-    await page.getByRole('tab', {name: /^months/i}).click();
+    await page.getByRole('tab', {name: /^period/i}).click();
     await page.getByRole('button', {name: 'Mar'}).click();
     await page.getByRole('button', {name: 'May'}).click();
     await page.locator('.insights-filter-year-header').click();
-    await page.getByRole('button', {name: '2025'}).click();
+    await page.getByRole('option', {name: '2025'}).click();
     await page.getByRole('button', {name: 'Dec'}).click();
     await applyFilter(page);
-    await expect(page.getByTestId('insights-filter-trigger')).toContainText('Dec 2025, Mar 2026, May 2026');
+    await expect(page.getByTestId('insights-filter-trigger')).toContainText('Dec 2025 + 2 more');
     await expect(page.getByTestId('insights-spending')).toContainText(expected);
   });
 
   test('picking a period clears selected months', async ({app: page}) => {
     await page.goto('/stats');
     await openFilter(page);
-    await page.getByRole('tab', {name: /^months/i}).click();
     await page.getByRole('button', {name: 'Mar'}).click();
-    await page.getByRole('tab', {name: /^period/i}).click();
+    await expect(page.getByRole('button', {name: '1 Month'})).toHaveClass(/MuiChip-outlined/);
     await page.getByText('7 Days', {exact: true}).click();
+    await expect(page.getByRole('button', {name: 'Mar'})).toHaveClass(/MuiChip-outlined/);
     await applyFilter(page);
     await expect(page.getByTestId('insights-filter-trigger')).toContainText('7 Days');
     await expect(page.getByTestId('insights-filter-trigger')).not.toContainText('Mar');
   });
 
-  test('opens a bottom sheet on mobile', async ({app: page, isDesktop}) => {
+  test('selecting months de-highlights the preset and clear restores it', async ({app: page}) => {
+    await page.goto('/stats');
+    await openFilter(page);
+    await page.getByText('7 Days', {exact: true}).click();
+    await page.getByRole('button', {name: 'Mar'}).click();
+    await expect(page.getByRole('button', {name: '7 Days'})).toHaveClass(/MuiChip-outlined/);
+    await expect(page.getByRole('button', {name: 'Mar'})).toHaveClass(/MuiChip-filled/);
+    await page.getByRole('button', {name: 'Clear'}).click();
+    await expect(page.getByRole('button', {name: '7 Days'})).toHaveClass(/MuiChip-filled/);
+    await expect(page.getByRole('button', {name: 'Mar'})).toHaveClass(/MuiChip-outlined/);
+  });
+
+  test('year arrows step the month grid', async ({app: page}) => {
+    await page.goto('/stats');
+    await openFilter(page);
+    await expect(page.locator('.insights-filter-year-header')).toContainText('2026');
+    await page.getByRole('button', {name: 'Previous year'}).click();
+    await expect(page.locator('.insights-filter-year-header')).toContainText('2025');
+    await page.getByRole('button', {name: 'Next year'}).click();
+    await expect(page.locator('.insights-filter-year-header')).toContainText('2026');
+    await expect(page.getByRole('button', {name: 'Next year'})).toBeDisabled();
+  });
+
+  test('keeps the desktop popover below the trigger', async ({app: page, isDesktop}) => {
+    test.skip(!isDesktop, 'desktop only');
+    await page.goto('/stats');
+    const trigger = page.getByTestId('insights-filter-trigger');
+    await trigger.click();
+    const popup = page.getByTestId('insights-filter-popup');
+    await expect(popup).toBeVisible();
+    const triggerBox = await trigger.boundingBox();
+    const popupBox = await popup.boundingBox();
+    expect(triggerBox).toBeTruthy();
+    expect(popupBox).toBeTruthy();
+    expect(popupBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height + 8);
+  });
+
+  test('filters one payment source from the popup', async ({app: page}) => {
+    const selected = inRange(30).filter((row) =>
+      !matchesExcluded(row, EXCLUDED) && row.paymentSource?.last4 === '1234');
+    await page.goto('/stats');
+    await openFilter(page);
+    await page.getByRole('tab', {name: /paid from/i}).click();
+    await page.getByRole('button', {name: /HDFC Credit Card ••1234/}).click();
+    await applyFilter(page);
+    await expect(page.getByTestId('insights-filter-trigger')).toContainText('1 card');
+    await expect(page.getByTestId('insights-spending')).toContainText(rupees(sumCost(selected)));
+  });
+
+  test('opens a bottom sheet on mobile without overflowing', async ({app: page, isDesktop}) => {
     test.skip(isDesktop, 'mobile only');
     await page.goto('/stats');
+    await expect(page.locator('.insights-phone-paid-from')).toHaveCount(0);
+    const trigger = page.getByTestId('insights-filter-trigger');
+    const nav = page.locator('.bottom-nav');
+    const triggerBox = await trigger.boundingBox();
+    const navBox = await nav.boundingBox();
+    expect(triggerBox).toBeTruthy();
+    expect(navBox).toBeTruthy();
+    expect(triggerBox!.y + triggerBox!.height).toBeLessThanOrEqual(navBox!.y);
+    const overflows = await page.evaluate(() => {
+      const root = document.querySelector('.insights-page');
+      if (!root) {
+        return true;
+      }
+      const viewport = window.innerWidth;
+      return [...root.querySelectorAll('*')].some((node) => {
+        const box = node.getBoundingClientRect();
+        return box.right > viewport + 1 || box.left < -1;
+      });
+    });
+    expect(overflows).toBe(false);
     await openFilter(page);
     await expect(page.locator('.insights-filter-drawer')).toBeVisible();
     await expect(page.getByTestId('insights-filter-popup')).toHaveClass(/insights-filter-popup--phone/);
+    await expect(page.getByRole('button', {name: 'Close filters'})).toBeVisible();
+    await expect(page.locator('.insights-filter-footer')).toHaveCSS('position', 'sticky');
   });
 });
