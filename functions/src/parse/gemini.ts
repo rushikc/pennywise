@@ -53,6 +53,9 @@ export type GeminiCallOk = {
 
 export type GeminiCallResult = GeminiCallOk | GeminiCallFail;
 
+/** Tag for e-mandate / auto-pay confirmations and pre-debit notices; the user marks these non-expense later. */
+export const E_MANDATE_TAG = 'e-mandate';
+
 export function buildGeminiPrompt({
   subject,
   text,
@@ -66,6 +69,8 @@ export function buildGeminiPrompt({
     'Analyze this Indian bank or card alert email and return JSON matching the schema.',
     'Amounts are in INR. Alerts look like HDFC or SBI UPI, card, mandate, ATM, or net-banking notices.',
     'isTransaction is true only for a completed debit or credit. OTP, statements, promos, mandate setup, and failed transactions are not expenses (isTransaction false). Other fields may be null then.',
+    `E-mandate exception: an e-mandate, auto-pay, or standing-instruction email that is not the primary charge alert is still an expense (isTransaction true) and its first tag is "${E_MANDATE_TAG}", even when that tag is not on the user list. This covers payment-successful confirmations (for example "Your NETFLIX bill, set up through E-mandate (Auto payment), has been successfully paid") and upcoming or pre-debit notices that state an amount. Keep the merchant as vendor; other tags may follow.`,
+    `A normal card, UPI, or account charge alert (for example "A charge just happened on your Credit Card without OTP") never gets the "${E_MANDATE_TAG}" tag, even when the charge is a recurring merchant.`,
     'vendor is the human merchant or payee name, not wrapped in brackets. Include the UPI id only when there is no name.',
     'costType is debit or credit. type is one of upi, credit-card, debit-card, e-mandate, net-banking, atm, other.',
     'paymentSource.kind is credit_card, debit_card, bank_account, upi, wallet, or unknown.',
@@ -75,7 +80,7 @@ export function buildGeminiPrompt({
     'Credit Card XX1234 is credit_card. Debit card wording is debit_card. A/c XX5678 is bank_account.',
     'UPI that also shows account digits is bank_account plus last4. kind upi only when there are no account digits.',
     'If the email does not state a card or account, paymentSource.kind is unknown and last4 is null.',
-    'tags has 0-3 entries, primary first, chosen from the user tag list. Return [] when unsure instead of guessing.',
+    `tags has 0-3 entries, primary first, chosen from the user tag list (except "${E_MANDATE_TAG}" as described above). Return [] when unsure instead of guessing.`,
     'Credit card bill payments and person-to-person loan transfers get a tag only when that tag exists on the user list.',
     `User tag list: ${JSON.stringify(tags)}`,
     'Previous tags for similar vendors — prefer these when the merchant clearly matches:',

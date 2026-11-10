@@ -26,4 +26,5 @@ export const TAG_LIST = [
   'loan',
   'credit card repayment',
   'yash',
+  'e-mandate',
 ];

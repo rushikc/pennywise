@@ -22,7 +22,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 
 - Any short label is a valid primary. Trim, collapse inner whitespace, keep original casing, cap at 40 characters (`TAG_LIMITS.maxTagLength`). Firestore rules require each `tags[i]` string to be 1–40 characters. There is no membership check.
 - `config/tags.tagList` is a picker and spelling hint only. Comparisons use `sameTag()`. Editors and grouping pass the lists into `normalizeTags` / `displayTag` so a listed name is stored and labelled with list spelling; an unmatched primary is kept as given.
-- Gmail ingest loads `config/tags` once per run and passes `tagList` into `normalizeTags` so listed spelling is stored. Unlisted tags are kept. The retag maintenance script still writes vendor-map tags as given.
+- Gmail ingest loads `config/tags` once per run and passes `tagList` into `normalizeTags` so listed spelling is stored. Unlisted tags are kept. Gemini tags e-mandate / auto-pay confirmations and pre-debit notices (not the primary charge alert) with `e-mandate` first, even when it is not on the list, so they can be marked non-expense by hand. The retag maintenance script still writes vendor-map tags as given.
 - Grouping keys on `groupKey()` (lowercased primary). The label is `displayTag()` (list spelling when listed, otherwise first-seen). Unlisted primaries are their own group, marked in the UI as `"<tag> (not in tag list)"`.
 - A **legacy tag** is informational: a name retired from the picker. Saving it still succeeds. Pickers offer Untagged + `tagList`, plus current primaries labelled `(retired)` or `(not in list)`. The budget editor offers `tagList` only.
 

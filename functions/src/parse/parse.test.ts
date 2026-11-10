@@ -6,6 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {describe, it} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  E_MANDATE_TAG,
   buildGeminiPrompt,
   callGemini,
   canonicalizeVendor,
@@ -314,6 +315,18 @@ describe('buildGeminiPrompt and vendor hints', () => {
   });
 });
 
+describe('buildGeminiPrompt e-mandate guidance', () => {
+  it('tells Gemini to tag e-mandate confirmations and pre-debit notices, not charge alerts', () => {
+    const prompt = buildGeminiPrompt({subject: 's', text: 't', tagList: ['food'], vendorHints: []});
+    assert.equal(E_MANDATE_TAG, 'e-mandate');
+    assert.match(prompt, /e-mandate, auto-pay, or standing-instruction email/);
+    assert.match(prompt, /first tag is "e-mandate", even when that tag is not on the user list/);
+    assert.match(prompt, /upcoming or pre-debit notices/);
+    assert.match(prompt, /isTransaction true/);
+    assert.match(prompt, /charge alert .* never gets the "e-mandate" tag/);
+  });
+});
+
 describe('extractPlainTextFromHtml', () => {
   it('strips style, script, and comments', () => {
     const html = '<style>p{}</style><script>x()</script><!-- hi --><p>Hello</p>';
@@ -395,6 +408,34 @@ describe('mocked Gemini parse', () => {
     assert.match(body, /responseSchema/);
     assert.match(body, /food/);
     assert.match(body, /rent/);
+  });
+
+  it('keeps the e-mandate tag first for an auto-pay confirmation even when it is not listed', async () => {
+    let body = '';
+    const parsed = await parseExpenseWithGemini(
+      'Your NETFLIX bill, set up through E-mandate (Auto payment), has been successfully paid using your Credit Card ending 0000.',
+      'View: Account update for your Bank A/c',
+      'key',
+      async (_url, init) => {
+        body = String(init && init.body);
+        return geminiResponse({
+          isTransaction: true,
+          cost: 649,
+          costType: 'debit',
+          vendor: 'NETFLIX',
+          type: 'e-mandate',
+          tags: [E_MANDATE_TAG, 'subscriptions'],
+        })();
+      },
+      undefined,
+      {tagList: ['food', 'subscriptions']},
+    );
+    assert.ok(parsed && !('ignored' in parsed));
+    if (parsed && !('ignored' in parsed)) {
+      assert.deepEqual(parsed.tags, [E_MANDATE_TAG, 'subscriptions']);
+      assert.equal(parsed.cost, 649);
+    }
+    assert.match(body, /E-mandate exception/);
   });
 
   it('retries once on an invalid shape then succeeds', async () => {
