@@ -34,10 +34,14 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 ## Config: `users/{uid}/config/tags`
 
 ```json
-{ "tagList": ["food", "rent"], "legacyTagList": ["alcohol", "tech"] }
+{ "tagList": ["food", "rent"], "legacyTagList": ["alcohol", "tech"], "excludedTags": ["loan", "credit card repayment", "yash"] }
 ```
 
-`legacyTagList` is optional on read and defaults to `[]`. Writes must include **both** fields so a full-document set cannot drop one.
+`legacyTagList` is optional on read and defaults to `[]`. `excludedTags` is optional on read: missing or a non-array uses `loan`, `credit card repayment`, and `yash`. An explicit `[]` means the user cleared the list. Writes must include `tagList`, `legacyTagList`, and `excludedTags` so a full-document set cannot drop a field.
+
+On read, `loan` and `credit card repayment` are appended to `tagList` if they are absent. `yash` is not invented on live lists.
+
+`excludedTags` is **Stats-only**. An expense is excluded from Insights when **any** of its tags (`readTags`, including legacy `tag`) matches a name in the list (`sameTag`, case-insensitive). Home (including day-group totals and the header), Budgets, and the public API do not read this list.
 
 Deleting a tag in Settings moves the stored spelling to `legacyTagList` (suggestion-only; expenses keep that primary). Adding a name that is already retired restores it to `tagList`.
 
@@ -64,7 +68,7 @@ Stored vendors are normalised (brackets and `UPI:` labels stripped, name then id
 
 ## Filters, charts, Insights
 
-Grouping, dashboard tag totals, Insights, and budgets use the **primary** tag via `groupKey` / `displayTag` (and case-insensitive budget matching). Search matches vendor, cost, **any** tag, and description. Export keeps `Tag` as the display primary (or `Untagged`) and adds `Extra tags` and `Description`.
+Grouping, dashboard tag totals, Insights, and budgets use the **primary** tag via `groupKey` / `displayTag` (and case-insensitive budget matching). Insights first drops expenses that match `excludedTags` on **any** tag. Search matches vendor, cost, **any** tag, and description. Export keeps `Tag` as the display primary (or `Untagged`) and adds `Extra tags` and `Description`.
 
 ## Local enrichment process (external)
 

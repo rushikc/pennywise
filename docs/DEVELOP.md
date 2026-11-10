@@ -203,7 +203,7 @@ The React application is divided into several key sections, each serving a speci
 
 *   **Home** (`/home`): This is the main dashboard where you can see a list of your recent transactions. You can add new expenses manually, edit existing ones, set a primary tag plus optional extras and a note, search, and apply filters. Grouping uses the primary tag. Long-press selects expenses for merge or bulk delete.
 
-*   **Insights** (`/stats`): This page offers a visual breakdown of your spending. It shows spending, daily, and monthly figures (average or median), charts grouped by days, vendor, tags, or cost, a top-vendors table, and XLSX/CSV export.
+*   **Insights** (`/stats`): This page offers a visual breakdown of your spending. It shows spending, daily, and monthly figures (average or median), charts grouped by days, vendor, tags, or cost, a top-vendors table, and XLSX/CSV export. Expenses whose tags match `config/tags.excludedTags` are omitted from those figures and listed in an Excluded expenses section. Home and Budgets are unaffected.
 
 *   **Budget** (`/budget`): This section is for managing your financial goals. You can create budgets that cover one or more tags and track monthly progress.
 
