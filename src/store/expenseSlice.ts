@@ -22,6 +22,7 @@ interface InitialState {
   isTagModal: boolean,
   tagList: string[],
   legacyTagList: string[],
+  excludedTags: string[],
   alerts: Alert[],
 }
 
@@ -42,6 +43,7 @@ const initialState: InitialState = {
   isTagModal: false,
   tagList: [],
   legacyTagList: [],
+  excludedTags: [],
   alerts: [],
 };
 
@@ -126,6 +128,10 @@ export const expenseSlice = createSlice({
 
     setLegacyTagList: (state, action: PayloadAction<string[]>) => {
       state.legacyTagList = action.payload;
+    },
+
+    setExcludedTags: (state, action: PayloadAction<string[]>) => {
+      state.excludedTags = action.payload;
     },
 
     addTag: (state, action: PayloadAction<string>) => {

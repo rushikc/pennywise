@@ -10,11 +10,19 @@
    "rent",
    "health",
    "shopping",
-   "snacks"
+   "snacks",
+   "loan",
+   "credit card repayment",
+   "yash"
   ],
   "legacyTagList": [
    "amenities",
    "Movies"
+  ],
+  "excludedTags": [
+   "loan",
+   "credit card repayment",
+   "yash"
   ]
  },
  "darkMode": {

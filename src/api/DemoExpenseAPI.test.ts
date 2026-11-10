@@ -173,7 +173,7 @@ describe('DemoExpenseAPI', () => {
     expect((await DemoExpenseAPI.getBudgetList()).some((item) => item.id === budget.id)).toBe(false);
 
     await DemoExpenseAPI.updateTagList(['food', 'demo-tag']);
-    expect(await DemoExpenseAPI.getTagList()).toEqual(['food', 'demo-tag']);
+    expect(await DemoExpenseAPI.getTagList()).toEqual(['food', 'demo-tag', 'loan', 'credit card repayment']);
 
     await DemoExpenseAPI.updateVendorTag({id: '', vendor: 'DEMO VENDOR', tag: 'food', date: 0});
     const vendorTags = await DemoExpenseAPI.getVendorTagList();

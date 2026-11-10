@@ -36,6 +36,7 @@ import {
   withTags,
   type ExpenseEdit,
 } from '../domain/tags';
+import {resolveTagConfig} from '../domain/exclusion';
 import {isHiddenDuplicate} from './duplicateLogic';
 import type {ClientUserCollection} from './firestorePaths';
 import {userCollectionSegments, userDocSegments} from './firestorePaths';
@@ -479,13 +480,10 @@ export class LiveExpenseAPI {
   static getTagConfig = async (): Promise<TagConfig> => {
     try {
       const tagObject = await LiveExpenseAPI.getOneDoc('tags', 'config');
-      return {
-        tagList: tagObject?.tagList || [],
-        legacyTagList: tagObject?.legacyTagList || [],
-      };
+      return resolveTagConfig(tagObject);
     } catch (e) {
       ErrorHandlers.handleApiError(e);
-      return {tagList: [], legacyTagList: []};
+      return resolveTagConfig(null);
     }
   };
 
@@ -498,6 +496,7 @@ export class LiveExpenseAPI {
       await LiveExpenseAPI.setOneDoc('tags', {
         tagList: config.tagList,
         legacyTagList: config.legacyTagList || [],
+        excludedTags: config.excludedTags || [],
       }, 'config');
     } catch (e) {
       ErrorHandlers.handleApiError(e);
@@ -509,7 +508,11 @@ export class LiveExpenseAPI {
    */
   static updateTagList = async (tags: string[]) => {
     const current = await LiveExpenseAPI.getTagConfig();
-    await LiveExpenseAPI.updateTagConfig({tagList: tags, legacyTagList: current.legacyTagList});
+    await LiveExpenseAPI.updateTagConfig({
+      tagList: tags,
+      legacyTagList: current.legacyTagList,
+      excludedTags: current.excludedTags,
+    });
   };
 
   /**

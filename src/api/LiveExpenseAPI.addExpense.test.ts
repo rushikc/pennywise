@@ -125,6 +125,7 @@ describe('LiveExpenseAPI.addExpense', () => {
     jest.spyOn(LiveExpenseAPI, 'getTagConfig').mockResolvedValue({
       tagList: ['food'],
       legacyTagList: [],
+      excludedTags: [],
     });
     const expense = {
       ...makeExpense({id: 'existing-1', vendor: 'SHOP', tags: ['food']}),
@@ -144,6 +145,7 @@ describe('LiveExpenseAPI.addExpense', () => {
     jest.spyOn(LiveExpenseAPI, 'getTagConfig').mockResolvedValue({
       tagList: ['food', 'travel'],
       legacyTagList: [],
+      excludedTags: [],
     });
     const expense = makeExpense({id: 'existing-2', vendor: 'SHOP', tags: ['travel']});
     delete (expense as {description?: string}).description;
@@ -158,6 +160,7 @@ describe('LiveExpenseAPI.addExpense', () => {
     jest.spyOn(LiveExpenseAPI, 'getTagConfig').mockResolvedValue({
       tagList: ['food'],
       legacyTagList: [],
+      excludedTags: [],
     });
     await LiveExpenseAPI.addExpense(makeExpense({
       id: 'existing-3',
@@ -185,6 +188,7 @@ describe('LiveExpenseAPI.addExpense', () => {
     jest.spyOn(LiveExpenseAPI, 'getTagConfig').mockResolvedValue({
       tagList: ['food'],
       legacyTagList: [],
+      excludedTags: [],
     });
     await LiveExpenseAPI.addExpense(makeExpense({
       id: 'existing-4',

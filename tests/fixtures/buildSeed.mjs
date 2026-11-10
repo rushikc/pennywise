@@ -26,7 +26,11 @@ const rand = () => {
 };
 const pick = (list) => list[Math.floor(rand() * list.length)];
 
-const TAG_LIST = ['food', 'groceries', 'travel', 'petrol', 'subscribe', 'utility', 'rent', 'health', 'shopping', 'snacks'];
+const TAG_LIST = [
+  'food', 'groceries', 'travel', 'petrol', 'subscribe', 'utility', 'rent', 'health', 'shopping', 'snacks',
+  'loan', 'credit card repayment', 'yash',
+];
+const EXCLUDED_TAGS = ['loan', 'credit card repayment', 'yash'];
 const LEGACY_TAG_LIST = ['amenities', 'Movies'];
 const EXTRAS = ['office', 'weekend', 'split', 'cash'];
 
@@ -82,6 +86,8 @@ const anchors = [
   expense({id: 'anchor-fuel', vendor: 'QUICK FUEL', cost: 1800, date: NOW - 3 * DAY - 2 * HOUR, tags: []}),
   expense({id: 'anchor-stream', vendor: 'PIXEL STREAM', cost: 199, date: NOW - 6 * DAY, tags: []}),
   expense({id: 'anchor-movie', vendor: 'MOVIE MAX', cost: 540, date: NOW - 5 * DAY, tags: ['Movies']}),
+  expense({id: 'anchor-loan', vendor: 'HOME LOAN EMI', cost: 15000, date: NOW - 1 * DAY, tags: ['loan']}),
+  expense({id: 'anchor-yash', vendor: 'YASH TRANSFER', cost: 500, date: NOW - 2 * DAY, tags: ['yash']}),
   expense({id: 'anchor-refund', vendor: 'FRESH BASKET', cost: 230, date: NOW - 4 * DAY - 6 * HOUR,
     tags: ['groceries'], costType: 'credit'}),
   // Duplicate pair 1 (inside the window): candidate points at the keeper.
@@ -128,7 +134,7 @@ const budgets = [
 ];
 
 const config = {
-  tags: {tagList: TAG_LIST, legacyTagList: LEGACY_TAG_LIST},
+  tags: {tagList: TAG_LIST, legacyTagList: LEGACY_TAG_LIST, excludedTags: EXCLUDED_TAGS},
   darkMode: {value: false},
   emailParseBanks: {
     banks: [

@@ -17,6 +17,7 @@ import {
   type ExpenseEdit,
 } from '../domain/tags';
 import {getDateJsIdFormat, JSONCopy} from '../utility/utility';
+import {resolveTagConfig} from '../domain/exclusion';
 import {isHiddenDuplicate} from './duplicateLogic';
 import {DemoStore} from '../demoData/createDemoStore';
 import type {ClientUserCollection} from './firestorePaths';
@@ -198,10 +199,11 @@ export class DemoExpenseAPI {
 
   static getTagConfig = async (): Promise<TagConfig> => {
     const store = await DemoExpenseAPI.getStore();
-    return {
-      tagList: JSONCopy(store.tags),
-      legacyTagList: JSONCopy(store.legacyTags || []),
-    };
+    return resolveTagConfig({
+      tagList: store.tags,
+      legacyTagList: store.legacyTags || [],
+      excludedTags: store.excludedTags,
+    });
   };
 
   static getTagList = async () => {
@@ -212,11 +214,16 @@ export class DemoExpenseAPI {
     const store = await DemoExpenseAPI.getStore();
     store.tags = JSONCopy(config.tagList);
     store.legacyTags = JSONCopy(config.legacyTagList || []);
+    store.excludedTags = JSONCopy(config.excludedTags || []);
   };
 
   static updateTagList = async (tags: string[]) => {
-    const store = await DemoExpenseAPI.getStore();
-    store.tags = JSONCopy(tags);
+    const current = await DemoExpenseAPI.getTagConfig();
+    await DemoExpenseAPI.updateTagConfig({
+      tagList: tags,
+      legacyTagList: current.legacyTagList,
+      excludedTags: current.excludedTags,
+    });
   };
 
   static getBankConfig = async (): Promise<BankConfig> => {

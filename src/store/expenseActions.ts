@@ -26,6 +26,7 @@ export const setLegacyTagList = (tags: string[]) => store.dispatch(expenseSlice.
 export const setTagConfig = (config: TagConfig) => {
   store.dispatch(expenseSlice.actions.setTagList(config.tagList));
   store.dispatch(expenseSlice.actions.setLegacyTagList(config.legacyTagList || []));
+  store.dispatch(expenseSlice.actions.setExcludedTags(config.excludedTags || []));
 };
 export const addTag = (tag: string) => store.dispatch(expenseSlice.actions.addTag(tag));
 export const deleteTag = (tag: string) => store.dispatch(expenseSlice.actions.deleteTag(tag));

@@ -51,7 +51,7 @@ describe('loadInitialAppData', () => {
     mockGetVendorTagList.mockReset().mockResolvedValue([]);
     mockGetExpenseList.mockReset().mockResolvedValue([makeExpense({id: 'e1'})]);
     mockGetBudgetList.mockReset().mockResolvedValue([]);
-    mockGetTagConfig.mockReset().mockResolvedValue({tagList: ['food'], legacyTagList: []});
+    mockGetTagConfig.mockReset().mockResolvedValue({tagList: ['food'], legacyTagList: [], excludedTags: []});
     mockGetDarkModeConfig.mockReset().mockResolvedValue(false);
     mockSetExpenseState.mockReset();
     mockSetBudgetList.mockReset();

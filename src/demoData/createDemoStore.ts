@@ -9,6 +9,7 @@ import {JSONCopy} from '../utility/utility';
 import {BUDGET_LIST} from './budgetList';
 import {GET_LATEST_EXPENSE} from './expenseFunctions';
 import {SAMPLE_BANKS} from './sampleBanks';
+import {DEFAULT_EXCLUDED_TAGS} from '../domain/exclusion';
 import {TAG_LIST} from './tagList';
 import {PENDING_PAIRS} from './pendingPairs';
 import {VendorTags} from './vendorTag';
@@ -18,6 +19,7 @@ export type DemoStore = {
   budgets: Budget[];
   tags: string[];
   legacyTags: string[];
+  excludedTags: string[];
   vendorTags: VendorTag[];
   bankConfig: BankConfig;
   emailParseBanks: BankEmailParsingEntry[];
@@ -50,6 +52,7 @@ export const createDemoStore = (): DemoStore => {
     budgets: JSONCopy(BUDGET_LIST),
     tags: JSONCopy(TAG_LIST),
     legacyTags: [],
+    excludedTags: JSONCopy(DEFAULT_EXCLUDED_TAGS),
     vendorTags: JSONCopy(VendorTags),
     bankConfig: {
       enableUpi: false,

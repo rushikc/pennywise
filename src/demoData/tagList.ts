@@ -22,5 +22,8 @@ export const TAG_LIST = [
   'rent',
   'tech',
   'spa therapy ',
-  'invest'
+  'invest',
+  'loan',
+  'credit card repayment',
+  'yash',
 ];

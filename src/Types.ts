@@ -82,6 +82,8 @@ export interface AppConfig {
 export interface TagConfig {
   tagList: string[];
   legacyTagList: string[];
+  /** Names omitted from Insights math. Empty means none; missing on read uses defaults. */
+  excludedTags: string[];
 }
 
 export interface Budget {
