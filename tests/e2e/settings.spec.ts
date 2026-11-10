@@ -23,12 +23,12 @@ test.describe('manage tags', () => {
   test('deleting retires a tag, duplicates are ignored case-insensitively and re-adding restores it', async ({app: page, user}) => {
     await page.goto('/setting-tags');
     const chips = page.locator('.manage-tags-chip');
-    await expect(chips).toHaveCount(10);
+    await expect(chips).toHaveCount(13);
     await expect(page.getByRole('button', {name: 'Retired tags (2)'})).toBeVisible();
 
     await chips.filter({hasText: /^snacks$/}).getByTestId('chip-delete').click();
     await page.getByRole('dialog').getByRole('button', {name: 'Delete'}).click();
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(12);
     await expect(page.getByRole('button', {name: 'Retired tags (3)'})).toBeVisible();
     await expect.poll(async () => (await readConfig(user, 'tags'))?.legacyTagList).toContain('snacks');
     expect((await readConfig(user, 'tags'))?.tagList).not.toContain('snacks');
@@ -41,10 +41,10 @@ test.describe('manage tags', () => {
     };
 
     await addTag('FOOD');
-    await expect(chips).toHaveCount(9);
+    await expect(chips).toHaveCount(12);
 
     await addTag('Snacks');
-    await expect(chips).toHaveCount(10);
+    await expect(chips).toHaveCount(13);
     await expect(page.getByRole('button', {name: 'Retired tags (2)'})).toBeVisible();
     await expect.poll(async () => (await readConfig(user, 'tags'))?.tagList).toContain('Snacks');
     const config = await readConfig(user, 'tags');

@@ -15,8 +15,10 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   Paper,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -35,7 +37,7 @@ const ManageTags: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const {tagList, legacyTagList} = useSelector(selectExpense);
+  const {tagList, legacyTagList, excludedTags} = useSelector(selectExpense);
   const [newTagName, setNewTagName] = useState<string>('');
   const [openDialog, setOpenDialog] = useState<boolean>(false);
   const [deleteConfirmDialog, setDeleteConfirmDialog] = useState<boolean>(false);
@@ -46,11 +48,16 @@ const ManageTags: React.FC = () => {
     ExpenseAPI.getTagConfig().then((config) => {
       dispatch(expenseSlice.actions.setTagList(config.tagList));
       dispatch(expenseSlice.actions.setLegacyTagList(config.legacyTagList || []));
+      dispatch(expenseSlice.actions.setExcludedTags(config.excludedTags || []));
     });
   }, [dispatch]);
 
-  const persistConfig = (nextTagList: string[], nextLegacy: string[]) => {
-    void ExpenseAPI.updateTagConfig({tagList: nextTagList, legacyTagList: nextLegacy});
+  const persistConfig = (nextTagList: string[], nextLegacy: string[], nextExcluded = excludedTags) => {
+    void ExpenseAPI.updateTagConfig({
+      tagList: nextTagList,
+      legacyTagList: nextLegacy,
+      excludedTags: nextExcluded,
+    });
   };
 
   const handleDeleteTag = (tag: string) => {
@@ -100,6 +107,14 @@ const ManageTags: React.FC = () => {
     );
   };
 
+  const handleExcludeToggle = (tag: string, exclude: boolean) => {
+    const nextExcluded = exclude
+      ? (excludedTags.some((item) => sameTag(item, tag)) ? excludedTags : [...excludedTags, tag])
+      : excludedTags.filter((item) => !sameTag(item, tag));
+    dispatch(expenseSlice.actions.setExcludedTags(nextExcluded));
+    persistConfig(tagList, legacyTagList, nextExcluded);
+  };
+
   return (
     <Container className="manage-tags-container" maxWidth="sm">
       <Box className="config-header">
@@ -131,15 +146,32 @@ const ManageTags: React.FC = () => {
             </Typography>
           ) : (
             tagList.map((tag) => (
-              <Chip
-                key={tag}
-                label={tag}
-                onDelete={() => handleDeleteTag(tag)}
-                deleteIcon={<CancelIcon data-testid="chip-delete"/>}
-                className="manage-tags-chip"
-                color="primary"
-                variant="outlined"
-              />
+              <Box key={tag} className="manage-tags-row">
+                <Chip
+                  label={tag}
+                  onDelete={() => handleDeleteTag(tag)}
+                  deleteIcon={<CancelIcon data-testid="chip-delete"/>}
+                  className="manage-tags-chip"
+                  color="primary"
+                  variant="outlined"
+                />
+                <FormControlLabel
+                  className="manage-tags-exclude"
+                  control={
+                    <Switch
+                      checked={excludedTags.some((item) => sameTag(item, tag))}
+                      onChange={(event) => handleExcludeToggle(tag, event.target.checked)}
+                      inputProps={{'aria-label': `Exclude ${tag} from Stats`}}
+                    />
+                  }
+                  label={
+                    <span>
+                      <span className="manage-tags-exclude-label">Exclude from Stats</span>
+                      <span className="manage-tags-exclude-hint">Only Insights</span>
+                    </span>
+                  }
+                />
+              </Box>
             ))
           )}
         </Box>

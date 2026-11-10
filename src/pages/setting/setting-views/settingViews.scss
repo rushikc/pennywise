@@ -29,6 +29,30 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   align-content: flex-start;
 }
 
+.manage-tags-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  width: 100%;
+}
+
+.manage-tags-exclude {
+  margin-right: 0;
+
+  .manage-tags-exclude-label {
+    display: block;
+    color: var(--text-primary);
+    font-size: var(--font-size-caption);
+  }
+
+  .manage-tags-exclude-hint {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--font-size-caption);
+  }
+}
+
 .tag-pills-empty {
   width: 100%;
   text-align: center;

@@ -14,7 +14,11 @@ import {ExpenseAPI} from '../../../api/ExpenseAPI';
 
 jest.mock('../../../api/ExpenseAPI', () => ({
   ExpenseAPI: {
-    getTagConfig: jest.fn().mockResolvedValue({tagList: ['food', 'rent'], legacyTagList: ['tech']}),
+    getTagConfig: jest.fn().mockResolvedValue({
+      tagList: ['food', 'rent'],
+      legacyTagList: ['tech'],
+      excludedTags: [],
+    }),
     updateTagConfig: jest.fn().mockResolvedValue(undefined),
   },
 }));
@@ -31,6 +35,7 @@ const renderManageTags = () => {
         ...configureStore({reducer: {expense: expenseReducer}}).getState().expense,
         tagList: ['food', 'rent'],
         legacyTagList: ['tech'],
+        excludedTags: [],
       },
     },
   });
@@ -51,6 +56,7 @@ describe('ManageTags', () => {
     (ExpenseAPI.getTagConfig as jest.Mock).mockResolvedValueOnce({
       tagList: ['Food', 'rent'],
       legacyTagList: [],
+      excludedTags: [],
     });
     const store = configureStore({
       reducer: {expense: expenseReducer},
@@ -59,6 +65,7 @@ describe('ManageTags', () => {
           ...configureStore({reducer: {expense: expenseReducer}}).getState().expense,
           tagList: ['Food', 'rent'],
           legacyTagList: [],
+          excludedTags: [],
         },
       },
     });
@@ -75,6 +82,7 @@ describe('ManageTags', () => {
     expect(ExpenseAPI.updateTagConfig).toHaveBeenCalledWith({
       tagList: ['rent'],
       legacyTagList: ['Food'],
+      excludedTags: [],
     });
   });
 
@@ -87,6 +95,18 @@ describe('ManageTags', () => {
     expect(ExpenseAPI.updateTagConfig).toHaveBeenCalledWith({
       tagList: ['rent'],
       legacyTagList: ['tech', 'food'],
+      excludedTags: [],
+    });
+  });
+
+  it('writes excludedTags when Exclude from Stats is toggled', async () => {
+    const {store} = renderManageTags();
+    await userEvent.click(screen.getByRole('checkbox', {name: /exclude food from stats/i}));
+    expect(store.getState().expense.excludedTags).toEqual(['food']);
+    expect(ExpenseAPI.updateTagConfig).toHaveBeenCalledWith({
+      tagList: ['food', 'rent'],
+      legacyTagList: ['tech'],
+      excludedTags: ['food'],
     });
   });
 
