@@ -6,7 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import dayjs from 'dayjs';
 import {makeExpense} from '../../testUtils';
 import {splitForStats} from '../../domain/exclusion';
-import {DEFAULT_INSIGHTS_FILTER, resolveDateRanges} from '../../domain/insightsFilter';
+import {DEFAULT_INSIGHTS_FILTER, resolveDateRanges} from '../../domain/listFilter';
 import {
   dailyFigure,
   dailyTrend,

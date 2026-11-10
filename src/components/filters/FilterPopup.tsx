@@ -21,10 +21,15 @@ import {
   calculationOptions,
   filterOptions,
   groupByOptions,
-} from '../dataValidations';
+  GroupByOption,
+  SortByOption,
+} from '../../pages/dataValidations';
 import {
   clearMonths,
+  FilterTab,
   groupBySubtitle,
+  HOME_SORT_OPTIONS,
+  HomeFilter,
   InsightsFilter,
   isFutureMonth,
   istParts,
@@ -33,63 +38,78 @@ import {
   monthsWithExpenses,
   paidFromSubtitle,
   periodSubtitle,
-  resetInsightsFilterDraft,
   sameMonth,
   selectAllPaymentSources,
+  selectHomeGroupBy,
+  selectHomeSortBy,
   selectPeriod,
+  sortBySubtitle,
   statisticSubtitle,
   toggleMonth,
   togglePaymentSource,
   yearsForMonthPicker,
-} from '../../domain/insightsFilter';
+} from '../../domain/listFilter';
+import './FilterPopup.scss';
 
-type FilterTab = 'period' | 'groupBy' | 'statistic' | 'paidFrom';
-
-const TABS: {id: FilterTab; label: string}[] = [
-  {id: 'period', label: 'Period'},
-  {id: 'groupBy', label: 'Group by'},
-  {id: 'statistic', label: 'Statistic'},
-  {id: 'paidFrom', label: 'Paid from'},
-];
+const TAB_LABEL: Record<FilterTab, string> = {
+  period: 'Period',
+  groupBy: 'Group by',
+  statistic: 'Statistic',
+  sort: 'Sort',
+  paidFrom: 'Paid from',
+};
 
 type PaidFromOption = {
   value: string;
   label: string;
 };
 
-type Props = {
+export type FilterPopupDraft = InsightsFilter | HomeFilter;
+
+type Props<T extends FilterPopupDraft> = {
   open: boolean;
   anchorEl: HTMLElement | null;
   isDesktop: boolean;
-  draft: InsightsFilter;
+  tabs: FilterTab[];
+  testIdPrefix: string;
+  draft: T;
   expenses: {date: number}[];
   nowMs: number;
   paidFromOptions: PaidFromOption[];
-  onDraftChange: (next: InsightsFilter) => void;
+  onDraftChange: (next: T) => void;
+  onReset: () => void;
   onApply: () => void;
   onCancel: () => void;
 };
 
-const tabSubtitle = (tab: FilterTab, draft: InsightsFilter): string => {
+const isHomeDraft = (draft: FilterPopupDraft): draft is HomeFilter => {
+  return 'sortBy' in draft;
+};
+
+const tabSubtitle = (tab: FilterTab, draft: FilterPopupDraft): string => {
   if (tab === 'period') return periodSubtitle(draft);
   if (tab === 'groupBy') return groupBySubtitle(draft);
-  if (tab === 'statistic') return statisticSubtitle(draft);
+  if (tab === 'statistic' && 'statistic' in draft) return statisticSubtitle(draft);
+  if (tab === 'sort' && isHomeDraft(draft)) return sortBySubtitle(draft);
   return paidFromSubtitle(draft);
 };
 
-const InsightsFilterPopup: React.FC<Props> = ({
+function FilterPopup<T extends FilterPopupDraft>({
   open,
   anchorEl,
   isDesktop,
+  tabs,
+  testIdPrefix,
   draft,
   expenses,
   nowMs,
   paidFromOptions,
   onDraftChange,
+  onReset,
   onApply,
   onCancel,
-}) => {
-  const [tab, setTab] = useState<FilterTab>('period');
+}: Props<T>): React.ReactElement {
+  const [tab, setTab] = useState<FilterTab>(tabs[0] || 'period');
   const [pickingYear, setPickingYear] = useState(false);
   const [viewYear, setViewYear] = useState(() => istParts(nowMs).year);
   const years = useMemo(() => yearsForMonthPicker(expenses, nowMs), [expenses, nowMs]);
@@ -98,11 +118,11 @@ const InsightsFilterPopup: React.FC<Props> = ({
 
   useEffect(() => {
     if (open) {
-      setTab('period');
+      setTab(tabs[0] || 'period');
       setPickingYear(false);
       setViewYear(istParts(nowMs).year);
     }
-  }, [open, nowMs]);
+  }, [open, nowMs, tabs]);
 
   useEffect(() => {
     if (!pickingYear) {
@@ -119,15 +139,19 @@ const InsightsFilterPopup: React.FC<Props> = ({
   }, [pickingYear]);
 
   const onTabKeyDown = (event: React.KeyboardEvent) => {
-    const index = TABS.findIndex((item) => item.id === tab);
+    const index = tabs.findIndex((item) => item === tab);
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
       event.preventDefault();
-      setTab(TABS[(index + 1) % TABS.length].id);
+      setTab(tabs[(index + 1) % tabs.length]);
     }
     if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      setTab(TABS[(index - 1 + TABS.length) % TABS.length].id);
+      setTab(tabs[(index - 1 + tabs.length) % tabs.length]);
     }
+  };
+
+  const changeDraft = (next: FilterPopupDraft) => {
+    onDraftChange(next as T);
   };
 
   const periodPanel = (
@@ -140,7 +164,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
             label={option.label}
             color="primary"
             variant={draft.dateMode === 'period' && draft.period === option.id ? 'filled' : 'outlined'}
-            onClick={() => onDraftChange(selectPeriod(draft, option.id))}
+            onClick={() => changeDraft(selectPeriod(draft, option.id))}
             className="filter-chip"
           />
         ))}
@@ -209,7 +233,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
             <span>{draft.months.length} months selected</span>
             <Button
               size="small"
-              onClick={() => onDraftChange(clearMonths(draft))}
+              onClick={() => changeDraft(clearMonths(draft))}
               sx={{textTransform: 'none'}}
             >
               Clear
@@ -230,7 +254,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
                 variant={selected ? 'filled' : 'outlined'}
                 disabled={future}
                 aria-pressed={selected}
-                onClick={() => onDraftChange(toggleMonth(draft, key))}
+                onClick={() => changeDraft(toggleMonth(draft, key))}
                 className={`filter-chip${empty && !selected ? ' insights-month-chip--empty' : ''}`}
               />
             );
@@ -243,7 +267,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
   const body = (
     <div
       className={`insights-filter-popup${isDesktop ? ' insights-filter-popup--desktop' : ' insights-filter-popup--phone'}`}
-      data-testid="insights-filter-popup"
+      data-testid={`${testIdPrefix}-filter-popup`}
     >
       {!isDesktop && (
         <>
@@ -264,23 +288,23 @@ const InsightsFilterPopup: React.FC<Props> = ({
           aria-label="Filter categories"
           onKeyDown={onTabKeyDown}
         >
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <button
-              key={item.id}
+              key={item}
               type="button"
               role="tab"
-              id={`insights-filter-tab-${item.id}`}
-              aria-selected={tab === item.id}
-              aria-controls={`insights-filter-panel-${item.id}`}
-              tabIndex={tab === item.id ? 0 : -1}
-              className={`insights-filter-tab${tab === item.id ? ' insights-filter-tab--active' : ''}`}
+              id={`${testIdPrefix}-filter-tab-${item}`}
+              aria-selected={tab === item}
+              aria-controls={`${testIdPrefix}-filter-panel-${item}`}
+              tabIndex={tab === item ? 0 : -1}
+              className={`insights-filter-tab${tab === item ? ' insights-filter-tab--active' : ''}`}
               onClick={() => {
-                setTab(item.id);
+                setTab(item);
                 setPickingYear(false);
               }}
             >
-              <span className="insights-filter-tab-label">{item.label}</span>
-              <span className="insights-filter-tab-value">{tabSubtitle(item.id, draft)}</span>
+              <span className="insights-filter-tab-label">{TAB_LABEL[item]}</span>
+              <span className="insights-filter-tab-value">{tabSubtitle(item, draft)}</span>
             </button>
           ))}
         </div>
@@ -288,8 +312,8 @@ const InsightsFilterPopup: React.FC<Props> = ({
         <div
           className="insights-filter-panel"
           role="tabpanel"
-          id={`insights-filter-panel-${tab}`}
-          aria-labelledby={`insights-filter-tab-${tab}`}
+          id={`${testIdPrefix}-filter-panel-${tab}`}
+          aria-labelledby={`${testIdPrefix}-filter-tab-${tab}`}
         >
           {tab === 'period' && periodPanel}
 
@@ -301,14 +325,20 @@ const InsightsFilterPopup: React.FC<Props> = ({
                   label={option.label}
                   color="primary"
                   variant={draft.groupBy === option.id ? 'filled' : 'outlined'}
-                  onClick={() => onDraftChange({...draft, groupBy: option.id})}
+                  onClick={() => {
+                    if (isHomeDraft(draft)) {
+                      changeDraft(selectHomeGroupBy(draft, option.id as GroupByOption));
+                      return;
+                    }
+                    changeDraft({...draft, groupBy: option.id});
+                  }}
                   className="filter-chip"
                 />
               ))}
             </div>
           )}
 
-          {tab === 'statistic' && (
+          {tab === 'statistic' && 'statistic' in draft && (
             <div className="insights-filter-options">
               {calculationOptions.map((option) => (
                 <Chip
@@ -316,20 +346,39 @@ const InsightsFilterPopup: React.FC<Props> = ({
                   label={option.label}
                   color="primary"
                   variant={draft.statistic === option.id ? 'filled' : 'outlined'}
-                  onClick={() => onDraftChange({...draft, statistic: option.id})}
+                  onClick={() => changeDraft({...draft, statistic: option.id})}
                   className="filter-chip"
                 />
               ))}
             </div>
           )}
 
+          {tab === 'sort' && isHomeDraft(draft) && (
+            <div className="insights-filter-options">
+              {HOME_SORT_OPTIONS.map((option) => {
+                const value: SortByOption = option.id === 'default' ? null : option.id;
+                const selected = draft.sortBy === value;
+                return (
+                  <Chip
+                    key={option.id}
+                    label={option.label}
+                    color="primary"
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => changeDraft(selectHomeSortBy(draft, value))}
+                    className="filter-chip"
+                  />
+                );
+              })}
+            </div>
+          )}
+
           {tab === 'paidFrom' && (
-            <div className="insights-paid-from-list" data-testid="insights-paid-from">
+            <div className="insights-paid-from-list" data-testid={`${testIdPrefix}-paid-from`}>
               <button
                 type="button"
                 className={`insights-paid-from-row${draft.paymentSourceKeys.length === 0 ? ' insights-paid-from-row--active' : ''}`}
                 aria-pressed={draft.paymentSourceKeys.length === 0}
-                onClick={() => onDraftChange(selectAllPaymentSources(draft))}
+                onClick={() => changeDraft(selectAllPaymentSources(draft))}
               >
                 All sources
               </button>
@@ -341,7 +390,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
                     type="button"
                     className={`insights-paid-from-row${selected ? ' insights-paid-from-row--active' : ''}`}
                     aria-pressed={selected}
-                    onClick={() => onDraftChange(togglePaymentSource(draft, option.value))}
+                    onClick={() => changeDraft(togglePaymentSource(draft, option.value))}
                   >
                     {option.label}
                   </button>
@@ -353,7 +402,7 @@ const InsightsFilterPopup: React.FC<Props> = ({
       </div>
 
       <div className="insights-filter-footer">
-        <Button onClick={() => onDraftChange(resetInsightsFilterDraft())} sx={{textTransform: 'none'}}>
+        <Button onClick={onReset} sx={{textTransform: 'none'}}>
           Reset
         </Button>
         <div className="insights-filter-footer-actions">
@@ -394,6 +443,6 @@ const InsightsFilterPopup: React.FC<Props> = ({
       {body}
     </Drawer>
   );
-};
+}
 
-export default InsightsFilterPopup;
+export default FilterPopup;

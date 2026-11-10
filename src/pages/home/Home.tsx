@@ -16,11 +16,11 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import MergeIcon from '@mui/icons-material/Merge';
 import AddIcon from '@mui/icons-material/Add';
 import {Avatar, Chip, Fab, IconButton, InputAdornment, TextField, Zoom} from '@mui/material';
-import {Button, ConfigProvider, Input, Select} from 'antd';
+import {Button, ConfigProvider, Input} from 'antd';
 import {SearchOutlined} from '@ant-design/icons';
 import Fade from '@mui/material/Fade';
 import CircularProgress from '@mui/material/CircularProgress';
-import React, {FC, ReactElement, useCallback, useEffect, useRef, useState} from 'react';
+import React, {FC, ReactElement, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {Col, Row} from 'reactstrap';
 import {brand, desktop, phone} from '../../styles/designTokens';
@@ -35,18 +35,11 @@ import {
 } from '../../store/expenseActions';
 import {formatVendorName, getDateMonth, sortByKey} from '../../utility/utility';
 import {
-  DateRange,
   compareExpenseGroups,
-  filterExpensesByDate,
   filterExpensesByPaymentSource,
-  filterOptions,
-  GroupByOption,
-  groupByOptions,
   GroupedExpenses,
   groupExpenses,
   searchExpenses,
-  SortByOption,
-  sortByOptions
 } from '../dataValidations';
 import './Home.scss';
 import {bulkDelete, bulkDeleteFailureMessage} from './bulkDelete';
@@ -55,14 +48,28 @@ import MergeExpenses from './home-views/MergeExpenses';
 import {ExpenseListTags} from './home-views/ExpenseListTags';
 import AddExpense from './home-views/AddExpense';
 import PhoneStatsHeader from './home-views/PhoneStatsHeader';
-import {daysForRange} from './homeDashboardMath';
 import {ExpenseAPI} from '../../api/ExpenseAPI';
 import {CreditCard} from '@mui/icons-material';
 import Container from '@mui/material/Container';
 import {useIsDesktop} from '../../hooks/useIsDesktop';
 import {useLongPress} from '../../hooks/useLongPress';
-import {useCloseOnOutsideClick} from '../../hooks/useCloseOnOutsideClick';
 import {formatPaidFrom, visiblePaymentSources} from '../../domain/paymentSource';
+import FilterPopup from '../../components/filters/FilterPopup';
+import {
+  applyHomeFilter,
+  calendarDayCount,
+  cloneHomeFilter,
+  filterExpensesByRanges,
+  HOME_FILTER_STORAGE_KEY,
+  HomeFilter,
+  normalizeHomeFilter,
+  periodSubtitle,
+  readStoredFilter,
+  resetHomeFilterDraft,
+  resolveDateRanges,
+  summarizeHomeFilter,
+  writeStoredFilter,
+} from '../../domain/listFilter';
 
 // Add interface to extend Window type
 declare global {
@@ -75,31 +82,40 @@ declare global {
 const Home: FC<Record<string, never>> = (): ReactElement => {
   const isDesktop = useIsDesktop();
   const {expenseList, isAppLoading, tagList, legacyTagList, paymentSources} = useSelector(selectExpense);
-  const [selectedRange, setSelectedRange] = useState<DateRange>('7d');
+  const [applied, setApplied] = useState<HomeFilter>(
+    () => readStoredFilter(HOME_FILTER_STORAGE_KEY, normalizeHomeFilter),
+  );
+  const [draft, setDraft] = useState<HomeFilter>(
+    () => readStoredFilter(HOME_FILTER_STORAGE_KEY, normalizeHomeFilter),
+  );
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLElement | null>(null);
   const [filteredExpenses, setFilteredExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [isRegrouping, setIsRegrouping] = useState(false);
-  const [showOptions, setShowOptions] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilteredExpenses, setDateFilteredExpenses] = useState<Expense[]>([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [groupedExpenses, setGroupedExpenses] = useState<GroupedExpenses>({});
   const [collapsedGroups, setCollapsedGroups] = useState<{ [groupKey: string]: boolean }>({});
-  const [selectedGroupBy, setSelectedGroupBy] = useState<GroupByOption>('days');
-  const [selectedSortBy, setSelectedSortBy] = useState<SortByOption>(null);
-  const [selectedPaymentKeys, setSelectedPaymentKeys] = useState<string[]>([]);
+  const selectedGroupBy = applied.groupBy;
+  const selectedSortBy = applied.sortBy;
   const [allCollapsed, setAllCollapsed] = useState(false);
   const [selectedExpenses, setSelectedExpenses] = useState<Expense[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [showAddExpenseDialog, setShowAddExpenseDialog] = useState(false);
 
-  // Refs for handling outside clicks
-  const optionsPanelRef = useRef<HTMLDivElement>(null);
-  const optionsButtonRef = useRef<HTMLDivElement>(null);
-
   const onSetExpense = (expense: Expense) => setTagExpense(expense);
+  const nowMs = useMemo(() => Date.now(), []);
+  const paidFromOptions = [
+    {value: 'unknown', label: 'Unknown'},
+    ...visiblePaymentSources(paymentSources).map((item) => ({
+      value: `${item.kind}|${item.last4}`,
+      label: formatPaidFrom(item, paymentSources) || item.last4,
+    })),
+  ];
 
   useEffect(() => {
     setLoading(isAppLoading);
@@ -119,13 +135,28 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
       });
   };
 
-  const toggleOptions = () => {
+  const openFilter = (event: React.MouseEvent<HTMLElement>) => {
     if (selectionMode) return;
-    setShowOptions(!showOptions);
+    filterButtonRef.current = event.currentTarget;
+    setDraft(cloneHomeFilter(applied));
+    setFilterOpen(true);
+  };
+
+  const closeFilter = () => {
+    setFilterOpen(false);
+    filterButtonRef.current?.focus();
+  };
+
+  const applyFilter = () => {
+    const next = applyHomeFilter(draft);
+    setIsRegrouping(true);
+    setApplied(next);
+    writeStoredFilter(HOME_FILTER_STORAGE_KEY, next);
+    closeFilter();
   };
 
   const openSearch = () => {
-    setShowOptions(false);
+    setFilterOpen(false);
     setShowSearch(true);
   };
 
@@ -145,7 +176,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
       setSelectionMode(true);
       setSelectedExpenses([expense]);
       // Hide any open panels
-      setShowOptions(false);
+      setFilterOpen(false);
       setShowSearch(false);
     } else {
       // Already in selection mode
@@ -263,27 +294,20 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
     };
   }, [isDesktop]);
 
-  // Filter expenses based on selected date range
   useEffect(() => {
-    // console.log('effect 1', expenseList, selectedRange);
     if (expenseList.length === 0) {
       setDateFilteredExpenses([]);
       return;
     }
+    const ranges = resolveDateRanges(applied, nowMs);
+    const filtered = filterExpensesByRanges(expenseList, ranges);
+    setDateFilteredExpenses(sortByKey(filtered, 'date'));
+  }, [expenseList, applied, nowMs]);
 
-    const filtered = filterExpensesByDate(expenseList, selectedRange);
-    const sortedExpenses = sortByKey(filtered, 'date');
-    setDateFilteredExpenses(sortedExpenses);
-
-    // console.log('Filtered Expenses:', sortedExpenses);
-
-  }, [expenseList, selectedRange]);
-
-  // Apply search filter after date filtering
   useEffect(() => {
     const searchResults = searchExpenses(dateFilteredExpenses, searchTerm);
-    setFilteredExpenses(filterExpensesByPaymentSource(searchResults, selectedPaymentKeys));
-  }, [dateFilteredExpenses, searchTerm, selectedPaymentKeys]);
+    setFilteredExpenses(filterExpensesByPaymentSource(searchResults, applied.paymentSourceKeys));
+  }, [dateFilteredExpenses, searchTerm, applied.paymentSourceKeys]);
 
   // Group expenses based on selected grouping option
   useEffect(() => {
@@ -360,36 +384,6 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
   // Handle search input changes
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(event.target.value);
-  };
-
-  useCloseOnOutsideClick(showOptions, () => setShowOptions(false), optionsPanelRef, optionsButtonRef);
-
-  // Handle range selection
-  const handleRangeChange = (range: DateRange) => {
-    setSelectedRange(range);
-  };
-
-  // Handle group by option selection
-  const handleGroupByChange = (option: GroupByOption) => {
-    setIsRegrouping(true);
-    if (option === 'days' && selectedSortBy !== null) {
-      setSelectedGroupBy(option);
-      setSelectedSortBy('date');
-    } else {
-      setSelectedGroupBy(option);
-      setSelectedSortBy('count');
-    }
-  };
-
-  // Handle sort by option selection
-  const handleSortByChange = (option: SortByOption) => {
-    if (option !== selectedSortBy) {
-      setIsRegrouping(true);
-      setSelectedSortBy(option);
-    } else {
-      setSelectedSortBy(null);
-    }
-
   };
 
   // Render expense item
@@ -497,45 +491,15 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
                       suffix={<SearchOutlined/>}
                       allowClear
                     />
-                    <Select
-                      data-testid="home-range"
-                      aria-label="Date range"
-                      value={selectedRange}
-                      onChange={(value) => handleRangeChange(value as DateRange)}
-                      options={filterOptions.map((option) => ({value: option.id, label: option.label}))}
-                    />
-                    <Select
-                      data-testid="home-group-by"
-                      aria-label="Group by"
-                      value={selectedGroupBy}
-                      onChange={(value) => handleGroupByChange(value as GroupByOption)}
-                      options={groupByOptions.map((option) => ({value: option.id, label: option.label}))}
-                    />
-                    <Select
-                      data-testid="home-sort"
-                      aria-label="Sort"
-                      value={selectedSortBy === 'cost' || selectedSortBy === 'count' ? selectedSortBy : 'default'}
-                      onChange={(value) => handleSortByChange(value === 'default' ? null : value as SortByOption)}
-                      options={[
-                        {value: 'default', label: 'Default'},
-                        ...sortByOptions.map((option) => ({value: option.id ?? 'default', label: option.label})),
-                      ]}
-                    />
-                    <Select
-                      data-testid="home-paid-from"
-                      aria-label="Paid from"
-                      mode="multiple"
-                      allowClear
-                      placeholder="Paid from"
-                      value={selectedPaymentKeys}
-                      onChange={(value) => setSelectedPaymentKeys(value as string[])}
-                      options={[
-                        {value: 'unknown', label: 'Unknown'},
-                        ...visiblePaymentSources(paymentSources).map((item) => ({
-                          value: `${item.kind}|${item.last4}`,
-                          label: formatPaidFrom(item, paymentSources) || item.last4,
-                        })),
-                      ]}
+                    <Chip
+                      icon={<FilterListIcon/>}
+                      label={summarizeHomeFilter(applied)}
+                      clickable
+                      color="primary"
+                      onClick={openFilter}
+                      aria-haspopup="dialog"
+                      aria-expanded={filterOpen}
+                      data-testid="home-filter-trigger"
                     />
                     <div className="desktop-toolbar-actions">
                       <Button onClick={toggleAllGroupsCollapse}>
@@ -572,22 +536,21 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
           <>
             <PhoneStatsHeader
               expenses={dateFilteredExpenses}
-              rangeLabel={filterOptions.find((option) => option.id === selectedRange)?.label ?? 'Range'}
-              days={daysForRange(selectedRange)}
+              rangeLabel={periodSubtitle(applied)}
+              days={calendarDayCount(applied, nowMs, dateFilteredExpenses)}
             />
             {!selectionMode && (
               <div className="phone-tool-row">
-                <div ref={optionsButtonRef}>
-                  <button
-                    type="button"
-                    className="phone-tool-action"
-                    aria-expanded={showOptions}
-                    onClick={toggleOptions}
-                  >
-                    <FilterListIcon/>
-                    Filter
-                  </button>
-                </div>
+                <Chip
+                  icon={<FilterListIcon/>}
+                  label={summarizeHomeFilter(applied)}
+                  clickable
+                  color="primary"
+                  onClick={openFilter}
+                  aria-haspopup="dialog"
+                  aria-expanded={filterOpen}
+                  data-testid="home-filter-trigger"
+                />
                 <span className="phone-tool-divider" aria-hidden="true"/>
                 <button
                   type="button"
@@ -690,28 +653,21 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
         )}
       </div>
 
-      {!isDesktop && (
-        <HomeOptionsPanel
-          show={showOptions && !selectionMode}
-          onClose={() => setShowOptions(false)}
-          selectedRange={selectedRange}
-          selectedGroupBy={selectedGroupBy}
-          selectedSortBy={selectedSortBy}
-          selectedPaymentKeys={selectedPaymentKeys}
-          paymentOptions={[
-            {value: 'unknown', label: 'Unknown'},
-            ...visiblePaymentSources(paymentSources).map((item) => ({
-              value: `${item.kind}|${item.last4}`,
-              label: formatPaidFrom(item, paymentSources) || item.last4,
-            })),
-          ]}
-          onRangeChange={handleRangeChange}
-          onGroupByChange={handleGroupByChange}
-          onSortByChange={handleSortByChange}
-          onPaymentChange={setSelectedPaymentKeys}
-          panelRef={optionsPanelRef}
-        />
-      )}
+      <FilterPopup
+        open={filterOpen}
+        anchorEl={filterButtonRef.current}
+        isDesktop={isDesktop}
+        tabs={['period', 'groupBy', 'sort', 'paidFrom']}
+        testIdPrefix="home"
+        draft={draft}
+        expenses={expenseList}
+        nowMs={nowMs}
+        paidFromOptions={paidFromOptions}
+        onDraftChange={setDraft}
+        onReset={() => setDraft(resetHomeFilterDraft())}
+        onApply={applyFilter}
+        onCancel={closeFilter}
+      />
 
       {!isDesktop && !selectionMode && (
         <div className="phone-fab-stack">
@@ -766,126 +722,6 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
   );
 };
 
-
-const HomeOptionsPanel: FC<{
-  show: boolean;
-  onClose: () => void;
-  selectedRange: DateRange;
-  selectedGroupBy: GroupByOption;
-  selectedSortBy: SortByOption;
-  selectedPaymentKeys: string[];
-  paymentOptions: {value: string; label: string}[];
-  onRangeChange: (range: DateRange) => void;
-  onGroupByChange: (option: GroupByOption) => void;
-  onSortByChange: (option: SortByOption) => void;
-  onPaymentChange: (keys: string[]) => void;
-  panelRef: React.RefObject<HTMLDivElement>;
-}> = ({
-  show,
-  onClose,
-  selectedRange,
-  selectedGroupBy,
-  selectedSortBy,
-  selectedPaymentKeys,
-  paymentOptions,
-  onRangeChange,
-  onGroupByChange,
-  onSortByChange,
-  onPaymentChange,
-  panelRef,
-}) => {
-  if (!show) return null;
-
-  return (
-    <div className="filter-panel home-options-panel" ref={panelRef}>
-      <div className="panel-header">
-        <span className="panel-title">Filters</span>
-        <IconButton
-          size="small"
-          className="close-button"
-          onClick={onClose}
-        >
-          <CloseIcon/>
-        </IconButton>
-      </div>
-
-      <div className="panel-section">
-        <div className="section-title">Date range</div>
-        <div className="group-by-options">
-          {filterOptions.map(option => (
-            <Chip
-              key={option.id}
-              label={option.label}
-              size="small"
-              color="primary"
-              variant={selectedRange === option.id ? 'filled' : 'outlined'}
-              onClick={() => onRangeChange(option.id)}
-              className="filter-chip"
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="panel-section">
-        <div className="section-title">Group by</div>
-        <div className="group-by-options">
-          {groupByOptions.map(option => (
-            <Chip
-              key={option.id}
-              label={option.label}
-              size="small"
-              color="primary"
-              variant={selectedGroupBy === option.id ? 'filled' : 'outlined'}
-              onClick={() => onGroupByChange(option.id)}
-              className="filter-chip"
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="panel-section">
-        <div className="section-title">Paid from</div>
-        <div className="group-by-options">
-          {paymentOptions.map((option) => {
-            const selected = selectedPaymentKeys.includes(option.value);
-            return (
-              <Chip
-                key={option.value}
-                label={option.label}
-                size="small"
-                color="primary"
-                variant={selected ? 'filled' : 'outlined'}
-                onClick={() => {
-                  onPaymentChange(selected
-                    ? selectedPaymentKeys.filter((key) => key !== option.value)
-                    : [...selectedPaymentKeys, option.value]);
-                }}
-                className="filter-chip"
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="panel-section">
-        <div className="section-title">Sort by</div>
-        <div className="sort-by-options">
-          {sortByOptions.map(option => (
-            <Chip
-              key={option.id}
-              label={option.label}
-              size="small"
-              color="primary"
-              variant={selectedSortBy === option.id ? 'filled' : 'outlined'}
-              onClick={() => onSortByChange(option.id)}
-              className="filter-chip"
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // ExpenseItem Component - Separated to properly use hooks
 const ExpenseItem: FC<{

@@ -112,16 +112,22 @@ export async function longPress(page: Page, row: Locator): Promise<void> {
 }
 
 /** Switches the home list grouping on either layout. */
+export async function applyHomeFilter(page: Page): Promise<void> {
+  await page.getByRole('button', {name: 'Apply'}).click();
+  await expect(page.getByTestId('home-filter-popup')).toHaveCount(0);
+}
+
+export async function openHomeFilter(page: Page): Promise<void> {
+  await page.getByTestId('home-filter-trigger').click();
+  await expect(page.getByTestId('home-filter-popup')).toBeVisible();
+}
+
 export async function groupHomeBy(page: Page, isDesktop: boolean, label: 'Days' | 'Vendor' | 'Tags' | 'Cost'): Promise<void> {
-  if (isDesktop) {
-    await page.getByTestId('home-group-by').click();
-    await page.locator('.ant-select-item-option', {hasText: label}).click();
-  } else {
-    await page.getByRole('button', {name: 'Filter'}).click();
-    const panel = page.locator('.home-options-panel');
-    await panel.locator('.panel-section', {hasText: 'Group by'}).getByText(label, {exact: true}).click();
-    await page.keyboard.press('Escape');
-  }
+  void isDesktop;
+  await openHomeFilter(page);
+  await page.getByRole('tab', {name: /group by/i}).click();
+  await page.getByText(label, {exact: true}).click();
+  await applyHomeFilter(page);
 }
 
 /** Types into the home search box on either layout. */

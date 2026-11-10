@@ -646,8 +646,8 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     max-width: 420px;
   }
 
-  .desktop-filters .ant-select {
-    min-width: 120px;
+  .desktop-filters .MuiChip-root {
+    max-width: 22rem;
   }
 
   .desktop-toolbar-actions {
@@ -680,14 +680,24 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
   .phone-tool-row {
     display: flex;
-    justify-content: flex-end;
+    justify-content: flex-start;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-sm);
     margin: var(--space-sm) var(--page-padding-x);
 
     > div {
       display: inline-flex;
       align-items: center;
+    }
+
+    .MuiChip-root {
+      max-width: 100%;
+    }
+
+    .MuiChip-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 

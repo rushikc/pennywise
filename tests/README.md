@@ -110,7 +110,7 @@ Prefer `getByRole` and `getByLabel`. `data-testid` is only where the accessible 
 | test id | Element |
 | --- | --- |
 | `expense-row`, `vendor-name` | Home expense row |
-| `home-range`, `home-group-by`, `home-sort` | Desktop home filters |
+| `home-filter-trigger`, `home-filter-popup` | Home shared filter popup |
 | `budget-card`, `spent-amount` | Budget card |
 | `chip-delete` | Tag chip delete icon |
 

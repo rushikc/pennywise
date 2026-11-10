@@ -23,11 +23,15 @@ import {displayTag, groupKey, primaryTag} from '../../domain/tags';
 import {
   applyInsightsFilter,
   cloneInsightsFilter,
-  DEFAULT_INSIGHTS_FILTER,
+  INSIGHTS_FILTER_STORAGE_KEY,
   InsightsFilter,
+  readStoredFilter,
+  normalizeInsightsFilter,
+  resetInsightsFilterDraft,
   resolveDateRanges,
   summarizeFilter,
-} from '../../domain/insightsFilter';
+  writeStoredFilter,
+} from '../../domain/listFilter';
 import {selectExpense} from '../../store/expenseActions';
 import {useIsDesktop} from '../../hooks/useIsDesktop';
 import {desktop, phone} from '../../styles/designTokens';
@@ -50,15 +54,19 @@ import {splitForStats} from '../../domain/exclusion';
 import {filterExpensesByPaymentSource} from '../dataValidations';
 import {formatPaidFrom, visiblePaymentSources} from '../../domain/paymentSource';
 import ExcludedExpenses from './ExcludedExpenses';
-import InsightsFilterPopup from './InsightsFilterPopup';
+import FilterPopup from '../../components/filters/FilterPopup';
 
 const Insights: React.FC = () => {
   const isDesktop = useIsDesktop();
   const {tagList, legacyTagList, excludedTags, paymentSources} = useSelector(selectExpense);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
-  const [applied, setApplied] = useState<InsightsFilter>(DEFAULT_INSIGHTS_FILTER);
-  const [draft, setDraft] = useState<InsightsFilter>(DEFAULT_INSIGHTS_FILTER);
+  const [applied, setApplied] = useState<InsightsFilter>(
+    () => readStoredFilter(INSIGHTS_FILTER_STORAGE_KEY, normalizeInsightsFilter),
+  );
+  const [draft, setDraft] = useState<InsightsFilter>(
+    () => readStoredFilter(INSIGHTS_FILTER_STORAGE_KEY, normalizeInsightsFilter),
+  );
   const [filterOpen, setFilterOpen] = useState(false);
   const filterButtonRef = useRef<HTMLElement | null>(null);
   const [showSelectionPanel, setShowSelectionPanel] = useState(false);
@@ -200,7 +208,9 @@ const Insights: React.FC = () => {
   };
 
   const applyFilter = () => {
-    setApplied(applyInsightsFilter(draft));
+    const next = applyInsightsFilter(draft);
+    setApplied(next);
+    writeStoredFilter(INSIGHTS_FILTER_STORAGE_KEY, next);
     closeFilter();
   };
 
@@ -336,15 +346,18 @@ const Insights: React.FC = () => {
 
       <ExcludedExpenses expenses={excluded} excludedTags={excludedTags} isDesktop={isDesktop}/>
 
-      <InsightsFilterPopup
+      <FilterPopup
         open={filterOpen}
         anchorEl={filterButtonRef.current}
         isDesktop={isDesktop}
+        tabs={['period', 'groupBy', 'statistic', 'paidFrom']}
+        testIdPrefix="insights"
         draft={draft}
         expenses={expenses}
         nowMs={nowMs}
         paidFromOptions={paidFromOptions}
         onDraftChange={setDraft}
+        onReset={() => setDraft(resetInsightsFilterDraft())}
         onApply={applyFilter}
         onCancel={closeFilter}
       />

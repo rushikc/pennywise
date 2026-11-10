@@ -71,13 +71,9 @@ perf.describe('perf @perf', () => {
         ? await page.locator('.phone-stats-amount').first().innerText()
         : String(await page.getByTestId('expense-row').count());
       const filterMs = await timed(async () => {
-        if (viewport.name === 'desktop') {
-          await page.getByTestId('home-range').click();
-          await page.locator('.ant-select-item-option', {hasText: '1 Day'}).click();
-        } else {
-          await page.getByRole('button', {name: 'Filter', exact: true}).click();
-          await page.locator('.home-options-panel').getByText('1 Day', {exact: true}).click();
-        }
+        await page.getByTestId('home-filter-trigger').click();
+        await page.getByText('1 Day', {exact: true}).click();
+        await page.getByRole('button', {name: 'Apply'}).click();
         await expect.poll(async () => (
           viewport.name === 'mobile'
             ? page.locator('.phone-stats-amount').first().innerText()

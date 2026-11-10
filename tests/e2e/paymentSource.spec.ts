@@ -3,7 +3,7 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {expect, rowFor, test} from './fixtures';
+import {applyHomeFilter, expect, openHomeFilter, rowFor, test} from './fixtures';
 
 test.describe('payment source', () => {
   test('shows Paid from in details, a desktop chip, and a nickname from Settings', async ({
@@ -21,19 +21,12 @@ test.describe('payment source', () => {
     await expect(page.getByTestId('paid-from')).toContainText('Paid from Credit card ••1234');
     await page.getByRole('button', {name: 'Close'}).click();
 
-    if (isDesktop) {
-      await page.getByTestId('home-paid-from').click();
-      await page.locator('.ant-select-item-option', {hasText: 'Credit card ••1234'}).click();
-      await page.keyboard.press('Escape');
-      await expect(rowFor(page, 'city cafe')).toBeVisible();
-      await expect(rowFor(page, 'book nook')).toHaveCount(0);
-    } else {
-      await page.getByRole('button', {name: 'Filter'}).click();
-      await page.locator('.home-options-panel').getByText('Credit card ••1234').click();
-      await page.locator('.home-options-panel .close-button').click();
-      await expect(rowFor(page, 'city cafe')).toBeVisible();
-      await expect(rowFor(page, 'book nook')).toHaveCount(0);
-    }
+    await openHomeFilter(page);
+    await page.getByRole('tab', {name: /paid from/i}).click();
+    await page.getByRole('button', {name: /Credit card ••1234/}).click();
+    await applyHomeFilter(page);
+    await expect(rowFor(page, 'city cafe')).toBeVisible();
+    await expect(rowFor(page, 'book nook')).toHaveCount(0);
 
     await page.goto('/setting-payment-sources');
     await page.getByText('Credit card ••1234').click();

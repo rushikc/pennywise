@@ -18,7 +18,7 @@ import {
   MONTH_SHORT,
   resolveComparisonRanges,
   resolveDateRanges,
-} from '../../domain/insightsFilter';
+} from '../../domain/listFilter';
 import {
   formatPaidFrom,
   paymentSourceKey,

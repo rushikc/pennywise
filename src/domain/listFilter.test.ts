@@ -25,7 +25,11 @@ import {
   toggleMonth,
   togglePaymentSource,
   yearsForMonthPicker,
-} from './insightsFilter';
+  DEFAULT_HOME_FILTER,
+  normalizeHomeFilter,
+  selectHomeGroupBy,
+  summarizeHomeFilter,
+} from './listFilter';
 
 const now = Date.parse('2026-06-15T12:00:00+05:30');
 
@@ -216,5 +220,53 @@ describe('resolveComparisonRanges', () => {
       dateMode: 'months',
       months: [{year: 2026, month: 3}],
     }, now)).toEqual([monthRange(2025, 3)]);
+  });
+});
+
+describe('home filter', () => {
+  it('defaults to 7 days, days, default sort, and all sources', () => {
+    expect(DEFAULT_HOME_FILTER).toMatchObject({
+      period: '7d',
+      groupBy: 'days',
+      sortBy: null,
+      paymentSourceKeys: [],
+    });
+  });
+
+  it('resets sort when grouping by days', () => {
+    const next = selectHomeGroupBy({
+      ...DEFAULT_HOME_FILTER,
+      groupBy: 'tags',
+      sortBy: 'count',
+    }, 'days');
+    expect(next.sortBy).toBeNull();
+    expect(next.groupBy).toBe('days');
+  });
+
+  it('migrates legacy home state and 3-part payment keys', () => {
+    expect(normalizeHomeFilter({
+      range: '30d',
+      groupBy: 'vendor',
+      sortBy: 'cost',
+      paymentKeys: ['HDFC|credit_card|1234'],
+    })).toEqual({
+      dateMode: 'period',
+      period: '30d',
+      months: [],
+      groupBy: 'vendor',
+      sortBy: 'cost',
+      paymentSourceKeys: ['credit_card|1234'],
+    });
+  });
+
+  it('summarizes home filters', () => {
+    expect(summarizeHomeFilter(DEFAULT_HOME_FILTER)).toBe('7 Days · Days · Default');
+    expect(summarizeHomeFilter({
+      ...DEFAULT_HOME_FILTER,
+      dateMode: 'months',
+      months: [{year: 2026, month: 10}, {year: 2026, month: 11}],
+      sortBy: 'date',
+      paymentSourceKeys: ['credit_card|1234'],
+    })).toBe('Oct, Nov 2026 · Days · Date · 1 card');
   });
 });

@@ -10,7 +10,10 @@ import {
   filterOptions,
   GroupByOption,
   groupByOptions,
+  SortByOption,
+  sortByOptions,
 } from '../pages/dataValidations';
+import {remapPaymentSourceKey} from './paymentSource';
 
 export const IST_TIMEZONE = 'Asia/Kolkata';
 
@@ -37,14 +40,27 @@ export type MonthKey = {
   month: number;
 };
 
-export type InsightsFilter = {
+export type DateFilterSlice = {
   dateMode: 'period' | 'months';
   period: DateRange;
   months: MonthKey[];
-  groupBy: GroupByOption;
-  statistic: CalculationOption;
   paymentSourceKeys: string[];
 };
+
+export type InsightsFilter = DateFilterSlice & {
+  groupBy: GroupByOption;
+  statistic: CalculationOption;
+};
+
+export type HomeFilter = DateFilterSlice & {
+  groupBy: GroupByOption;
+  sortBy: SortByOption;
+};
+
+export type FilterTab = 'period' | 'groupBy' | 'statistic' | 'sort' | 'paidFrom';
+
+export const HOME_FILTER_STORAGE_KEY = 'pennywise.homeFilter';
+export const INSIGHTS_FILTER_STORAGE_KEY = 'pennywise.insightsFilter';
 
 export type DateBound = {
   start: number;
@@ -60,6 +76,21 @@ export const DEFAULT_INSIGHTS_FILTER: InsightsFilter = {
   paymentSourceKeys: [],
 };
 
+export const DEFAULT_HOME_FILTER: HomeFilter = {
+  dateMode: 'period',
+  period: '7d',
+  months: [],
+  groupBy: 'days',
+  sortBy: null,
+  paymentSourceKeys: [],
+};
+
+export const HOME_SORT_OPTIONS: {id: Exclude<SortByOption, null> | 'default'; label: string}[] = [
+  {id: 'default', label: 'Default'},
+  {id: 'date', label: 'Date'},
+  ...sortByOptions.map((option) => ({id: option.id as Exclude<SortByOption, null>, label: option.label})),
+];
+
 const isDateRange = (value: unknown): value is DateRange => {
   return typeof value === 'string' && value in RANGE_DAYS;
 };
@@ -70,6 +101,36 @@ const isGroupBy = (value: unknown): value is GroupByOption => {
 
 const isStatistic = (value: unknown): value is CalculationOption => {
   return calculationOptions.some((option) => option.id === value);
+};
+
+const isSortBy = (value: unknown): value is SortByOption => {
+  return value === null || value === 'cost' || value === 'count' || value === 'date';
+};
+
+const parseMonths = (raw: unknown): MonthKey[] => {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .map((item) => {
+      if (!item || typeof item !== 'object') {
+        return null;
+      }
+      const year = Number((item as MonthKey).year);
+      const month = Number((item as MonthKey).month);
+      if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+        return null;
+      }
+      return {year, month};
+    })
+    .filter((item): item is MonthKey => item !== null);
+};
+
+const parsePaymentKeys = (raw: unknown): string[] => {
+  const list = Array.isArray(raw) ? raw : [];
+  return list
+    .map((item) => remapPaymentSourceKey(item))
+    .filter((item): item is string => Boolean(item));
 };
 
 const istFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -117,30 +178,27 @@ export const cloneInsightsFilter = (filter: InsightsFilter): InsightsFilter => (
   paymentSourceKeys: [...filter.paymentSourceKeys],
 });
 
+export const cloneHomeFilter = (filter: HomeFilter): HomeFilter => ({
+  dateMode: filter.dateMode,
+  period: filter.period,
+  months: filter.months.map((item) => ({...item})),
+  groupBy: filter.groupBy,
+  sortBy: filter.sortBy,
+  paymentSourceKeys: [...filter.paymentSourceKeys],
+});
+
 export const resetInsightsFilterDraft = (): InsightsFilter => {
   return cloneInsightsFilter(DEFAULT_INSIGHTS_FILTER);
 };
 
+export const resetHomeFilterDraft = (): HomeFilter => {
+  return cloneHomeFilter(DEFAULT_HOME_FILTER);
+};
+
 export const normalizeInsightsFilter = (raw: unknown): InsightsFilter => {
   const source = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
-  const months = Array.isArray(source.months)
-    ? source.months
-      .map((item) => {
-        if (!item || typeof item !== 'object') {
-          return null;
-        }
-        const year = Number((item as MonthKey).year);
-        const month = Number((item as MonthKey).month);
-        if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-          return null;
-        }
-        return {year, month};
-      })
-      .filter((item): item is MonthKey => item !== null)
-    : [];
-  const paymentSourceKeys = Array.isArray(source.paymentSourceKeys)
-    ? source.paymentSourceKeys.filter((item): item is string => typeof item === 'string')
-    : [];
+  const months = parseMonths(source.months);
+  const paymentSourceKeys = parsePaymentKeys(source.paymentSourceKeys);
   const dateMode = source.dateMode === 'months' && months.length > 0 ? 'months' : 'period';
   return {
     dateMode,
@@ -152,14 +210,54 @@ export const normalizeInsightsFilter = (raw: unknown): InsightsFilter => {
   };
 };
 
-export const selectPeriod = (filter: InsightsFilter, period: DateRange): InsightsFilter => ({
+export const normalizeHomeFilter = (raw: unknown): HomeFilter => {
+  const source = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const months = parseMonths(source.months);
+  const paymentSourceKeys = parsePaymentKeys(
+    source.paymentSourceKeys ?? source.paymentKeys,
+  );
+  const periodRaw = source.period ?? source.range;
+  const dateMode = source.dateMode === 'months' && months.length > 0 ? 'months' : 'period';
+  const sortRaw = source.sortBy === 'default' ? null : source.sortBy;
+  const groupBy = isGroupBy(source.groupBy) ? source.groupBy : DEFAULT_HOME_FILTER.groupBy;
+  return {
+    dateMode,
+    period: isDateRange(periodRaw) ? periodRaw : DEFAULT_HOME_FILTER.period,
+    months: dateMode === 'months' ? months : [],
+    groupBy,
+    sortBy: groupBy === 'days' ? (isSortBy(sortRaw) ? sortRaw : null) : (isSortBy(sortRaw) ? sortRaw : null),
+    paymentSourceKeys,
+  };
+};
+
+export const readStoredFilter = <T,>(key: string, normalize: (raw: unknown) => T): T => {
+  if (typeof localStorage === 'undefined') {
+    return normalize(undefined);
+  }
+  try {
+    const raw = localStorage.getItem(key);
+    return normalize(raw ? JSON.parse(raw) : undefined);
+  } catch {
+    return normalize(undefined);
+  }
+};
+
+export const writeStoredFilter = (key: string, value: unknown): void => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota / private mode
+  }
+};
+
+export const selectPeriod = <T extends DateFilterSlice>(filter: T, period: DateRange): T => ({
   ...filter,
   dateMode: 'period',
   period,
   months: [],
 });
 
-export const toggleMonth = (filter: InsightsFilter, key: MonthKey): InsightsFilter => {
+export const toggleMonth = <T extends DateFilterSlice>(filter: T, key: MonthKey): T => {
   const selected = filter.months.some((item) => sameMonth(item, key));
   const months = selected
     ? filter.months.filter((item) => !sameMonth(item, key))
@@ -169,27 +267,27 @@ export const toggleMonth = (filter: InsightsFilter, key: MonthKey): InsightsFilt
       ...filter,
       dateMode: 'period',
       months: [],
-    };
+    } as T;
   }
   return {
     ...filter,
     dateMode: 'months',
     months,
-  };
+  } as T;
 };
 
-export const clearMonths = (filter: InsightsFilter): InsightsFilter => ({
+export const clearMonths = <T extends DateFilterSlice>(filter: T): T => ({
   ...filter,
   dateMode: 'period',
   months: [],
 });
 
-export const selectAllPaymentSources = (filter: InsightsFilter): InsightsFilter => ({
+export const selectAllPaymentSources = <T extends DateFilterSlice>(filter: T): T => ({
   ...filter,
   paymentSourceKeys: [],
 });
 
-export const togglePaymentSource = (filter: InsightsFilter, key: string): InsightsFilter => {
+export const togglePaymentSource = <T extends DateFilterSlice>(filter: T, key: string): T => {
   if (filter.paymentSourceKeys.length === 0) {
     return {...filter, paymentSourceKeys: [key]};
   }
@@ -211,7 +309,28 @@ export const applyInsightsFilter = (draft: InsightsFilter): InsightsFilter => {
   return cloneInsightsFilter(draft);
 };
 
-export const resolveDateRanges = (filter: InsightsFilter, nowMs: number): DateBound[] => {
+export const applyHomeFilter = (draft: HomeFilter): HomeFilter => {
+  const next = draft.dateMode === 'months' && draft.months.length === 0
+    ? {...draft, dateMode: 'period' as const, months: []}
+    : draft;
+  if (next.groupBy === 'days' && next.sortBy !== null && next.sortBy !== 'date') {
+    return cloneHomeFilter({...next, sortBy: null});
+  }
+  return cloneHomeFilter(next);
+};
+
+export const selectHomeGroupBy = (filter: HomeFilter, groupBy: GroupByOption): HomeFilter => {
+  if (groupBy === 'days') {
+    return {...filter, groupBy, sortBy: null};
+  }
+  return {...filter, groupBy};
+};
+
+export const selectHomeSortBy = (filter: HomeFilter, sortBy: SortByOption): HomeFilter => {
+  return {...filter, sortBy};
+};
+
+export const resolveDateRanges = (filter: DateFilterSlice, nowMs: number): DateBound[] => {
   if (filter.dateMode === 'months') {
     return filter.months
       .filter((key) => !isFutureMonth(key, nowMs))
@@ -224,7 +343,7 @@ export const resolveDateRanges = (filter: InsightsFilter, nowMs: number): DateBo
   return [{start: istMidnight(startDay.year, startDay.month, startDay.day), end: nowMs}];
 };
 
-export const resolveComparisonRanges = (filter: InsightsFilter, nowMs: number): DateBound[] => {
+export const resolveComparisonRanges = (filter: DateFilterSlice, nowMs: number): DateBound[] => {
   if (filter.dateMode === 'months') {
     return filter.months
       .filter((key) => !isFutureMonth(key, nowMs))
@@ -252,7 +371,7 @@ export const filterExpensesByRanges = <T extends {date: number}>(
   return expenses.filter((expense) => inDateRanges(expense.date, ranges));
 };
 
-export const calendarDayCount = (filter: InsightsFilter, nowMs: number, expenses: {date: number}[]): number => {
+export const calendarDayCount = (filter: DateFilterSlice, nowMs: number, expenses: {date: number}[]): number => {
   if (filter.dateMode === 'months') {
     return filter.months
       .filter((key) => !isFutureMonth(key, nowMs))
@@ -271,7 +390,7 @@ export const calendarDayCount = (filter: InsightsFilter, nowMs: number, expenses
   return Math.max(1, Math.round((end - start) / DAY_MS) + 1);
 };
 
-export const calendarMonthCount = (filter: InsightsFilter, nowMs: number, expenses: {date: number}[]): number => {
+export const calendarMonthCount = (filter: DateFilterSlice, nowMs: number, expenses: {date: number}[]): number => {
   if (filter.dateMode === 'months') {
     return Math.max(1, filter.months.filter((key) => !isFutureMonth(key, nowMs)).length);
   }
@@ -286,22 +405,22 @@ export const calendarMonthCount = (filter: InsightsFilter, nowMs: number, expens
   return Math.max(1, Math.round((RANGE_DAYS[filter.period] ?? 7) / 30));
 };
 
-export const periodSubtitle = (filter: InsightsFilter): string => {
+export const periodSubtitle = (filter: DateFilterSlice): string => {
   if (filter.dateMode === 'months' && filter.months.length > 0) {
     return summarizeMonths(filter.months);
   }
   return filterOptions.find((option) => option.id === filter.period)?.label ?? filter.period;
 };
 
-export const groupBySubtitle = (filter: InsightsFilter): string => {
+export const groupBySubtitle = (filter: {groupBy: GroupByOption}): string => {
   return groupByOptions.find((option) => option.id === filter.groupBy)?.label ?? filter.groupBy;
 };
 
-export const statisticSubtitle = (filter: InsightsFilter): string => {
+export const statisticSubtitle = (filter: {statistic: CalculationOption}): string => {
   return calculationOptions.find((option) => option.id === filter.statistic)?.label ?? filter.statistic;
 };
 
-export const paidFromSubtitle = (filter: InsightsFilter): string => {
+export const paidFromSubtitle = (filter: DateFilterSlice): string => {
   if (filter.paymentSourceKeys.length === 0) {
     return 'All';
   }
@@ -325,9 +444,29 @@ export const summarizeMonths = (months: MonthKey[]): string => {
   return sorted.map((item) => `${MONTH_SHORT[item.month - 1]} ${item.year}`).join(', ');
 };
 
+export const sortBySubtitle = (filter: HomeFilter): string => {
+  if (filter.sortBy === 'date') {
+    return 'Date';
+  }
+  if (filter.sortBy === 'cost' || filter.sortBy === 'count') {
+    return sortByOptions.find((option) => option.id === filter.sortBy)?.label ?? 'Default';
+  }
+  return 'Default';
+};
+
 export const summarizeFilter = (filter: InsightsFilter): string => {
   const dateLabel = periodSubtitle(filter);
   const core = `${dateLabel} · ${groupBySubtitle(filter)} · ${statisticSubtitle(filter)}`;
+  if (filter.paymentSourceKeys.length === 0) {
+    return core;
+  }
+  const count = filter.paymentSourceKeys.length;
+  return `${core} · ${count} card${count === 1 ? '' : 's'}`;
+};
+
+export const summarizeHomeFilter = (filter: HomeFilter): string => {
+  const dateLabel = periodSubtitle(filter);
+  const core = `${dateLabel} · ${groupBySubtitle(filter)} · ${sortBySubtitle(filter)}`;
   if (filter.paymentSourceKeys.length === 0) {
     return core;
   }

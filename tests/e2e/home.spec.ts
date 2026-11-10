@@ -4,7 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {readFileSync} from 'node:fs';
-import {expect, groupHomeBy, longPress, rowFor, searchHome, test} from './fixtures';
+import {applyHomeFilter, expect, groupHomeBy, longPress, openHomeFilter, rowFor, searchHome, test} from './fixtures';
 import {E2E_NOW} from '../fixtures/constants';
 
 type SeedExpense = {
@@ -116,8 +116,9 @@ test.describe('home list', () => {
 
     if (isDesktop) {
       await expect(page.locator('.dash-amount').first()).toHaveText(monthSpent);
-      await page.getByTestId('home-range').click();
-      await page.locator('.ant-select-item-option', {hasText: '1 Day'}).click();
+      await openHomeFilter(page);
+      await page.getByText('1 Day', {exact: true}).click();
+      await applyHomeFilter(page);
       await expect(page.getByTestId('expense-row')).toHaveCount(inRange(1).length);
       await expect(page.locator('.dash-amount').first()).toHaveText(monthSpent);
       return;
@@ -125,9 +126,9 @@ test.describe('home list', () => {
 
     const summary = page.getByRole('region', {name: 'Spending summary'});
     await expect(summary.locator('.phone-stats-amount')).toHaveText(weekSpent);
-    await page.getByRole('button', {name: 'Filter'}).click();
-    await page.locator('.home-options-panel').getByText('1 Day', {exact: true}).click();
-    await page.keyboard.press('Escape');
+    await openHomeFilter(page);
+    await page.getByText('1 Day', {exact: true}).click();
+    await applyHomeFilter(page);
     await expect(summary.locator('.phone-stats-amount')).toHaveText(daySpent);
     await expect(summary).toContainText(`${inRange(1).length} expenses`);
   });
@@ -135,21 +136,10 @@ test.describe('home list', () => {
   test('sort by total cost puts the highest signed vendor group first', async ({app: page, isDesktop}) => {
     const winner = firstVendorAfterCostSort(inRange(7));
     await groupHomeBy(page, isDesktop, 'Vendor');
-    if (isDesktop) {
-      await page.getByTestId('home-sort').click();
-      await page.locator('.ant-select-item-option', {hasText: 'Total Cost'}).click();
-    } else {
-      // Grouping can scroll the list, and a scroll closes the filter panel, so the
-      // panel may already be open or shut when sort is chosen.
-      const panel = page.locator('.home-options-panel');
-      await expect(async () => {
-        if (!(await panel.isVisible())) {
-          await page.getByRole('button', {name: 'Filter'}).click();
-        }
-        await panel.getByText('Total Cost', {exact: true}).click({timeout: 1000});
-      }).toPass();
-    }
-    // Vendor groups start collapsed, so the order shows on the group header.
+    await openHomeFilter(page);
+    await page.getByRole('tab', {name: /sort/i}).click();
+    await page.getByText('Total Cost', {exact: true}).click();
+    await applyHomeFilter(page);
     await expect(page.locator('.group-label').first()).toHaveText(winner);
   });
 
@@ -178,16 +168,81 @@ test.describe('layout', () => {
     await expect(page.getByRole('button', {name: 'scroll back to top'})).toBeVisible();
   });
 
-  test('mobile has the add FAB and evenly sized filter and search buttons', async ({app: page, isDesktop}) => {
+  test('mobile has the add FAB and a filter trigger that stays in the viewport', async ({app: page, isDesktop}) => {
     test.skip(isDesktop, 'mobile only');
     await expect(page.getByRole('button', {name: 'add expense', exact: true})).toBeVisible();
-    const filter = await page.getByRole('button', {name: 'Filter'}).boundingBox();
+    const filter = await page.getByTestId('home-filter-trigger').boundingBox();
     const search = await page.getByRole('button', {name: 'Search'}).boundingBox();
     const viewport = page.viewportSize();
     if (!filter || !search || !viewport) throw new Error('filter, search or viewport is missing');
-    expect(Math.abs(filter.height - search.height)).toBeLessThanOrEqual(1);
-    expect(filter.height).toBeGreaterThanOrEqual(16);
     expect(filter.x + filter.width).toBeLessThanOrEqual(viewport.width);
     expect(search.x + search.width).toBeLessThanOrEqual(viewport.width);
+  });
+});
+
+test.describe('home filter popup', () => {
+  const inMonth = (year: number, month: number): SeedExpense[] => {
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    return seedExpenses.filter((row) => istDay(row.date).startsWith(prefix));
+  };
+
+  test('specific months, sort, paid from, cancel, and live search', async ({app: page, isDesktop}) => {
+    const june = inMonth(2026, 6);
+    expect(june.length).toBeGreaterThan(0);
+    const juneDebit = debitSpent(june);
+
+    await openHomeFilter(page);
+    await page.getByText('Jun', {exact: true}).click();
+    await applyHomeFilter(page);
+    await expect(page.getByTestId('expense-row')).toHaveCount(june.length);
+    const newestDay = june.reduce((latest, row) => Math.max(latest, row.date), 0);
+    const newestRows = june.filter((row) => istDay(row.date) === istDay(newestDay));
+    const newestTotal = newestRows.reduce((sum, row) => (
+      sum + (row.costType === 'debit' ? -Number(row.cost) : Number(row.cost))
+    ), 0);
+    await expect(page.locator('.group-box').first()).toContainText(`₹${Math.round(newestTotal)}`);
+    if (!isDesktop) {
+      await expect(page.getByRole('region', {name: 'Spending summary'}).locator('.phone-stats-amount'))
+        .toHaveText(rupees(juneDebit));
+    }
+
+    await groupHomeBy(page, isDesktop, 'Tags');
+    await openHomeFilter(page);
+    await page.getByRole('tab', {name: /sort/i}).click();
+    await page.getByText('Expenses Count', {exact: true}).click();
+    await applyHomeFilter(page);
+    await expect(page.getByTestId('home-filter-trigger')).toContainText('Count');
+
+    await openHomeFilter(page);
+    await page.getByRole('tab', {name: /paid from/i}).click();
+    await page.getByRole('button', {name: /Credit card ••1234/}).click();
+    await applyHomeFilter(page);
+    await expect(rowFor(page, 'city cafe')).toBeVisible();
+    await expect(rowFor(page, 'book nook')).toHaveCount(0);
+
+    const beforeSearch = await page.getByTestId('expense-row').count();
+    await openHomeFilter(page);
+    await page.getByText('1 Day', {exact: true}).click();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    await expect(page.getByTestId('home-filter-popup')).toHaveCount(0);
+    await expect(page.getByTestId('expense-row')).toHaveCount(beforeSearch);
+
+    await searchHome(page, isDesktop, 'DESIGN crew');
+    await expect(page.getByTestId('expense-row')).toHaveCount(1);
+    await expect(rowFor(page, 'city cafe')).toBeVisible();
+  });
+
+  test('mobile sheet has a sticky footer and no horizontal overflow', async ({app: page, isDesktop}) => {
+    test.skip(isDesktop, 'mobile only');
+    await openHomeFilter(page);
+    const popup = page.getByTestId('home-filter-popup');
+    await expect(popup).toHaveClass(/insights-filter-popup--phone/);
+    await expect(page.locator('.insights-filter-drawer')).toBeVisible();
+    await expect(page.locator('.insights-filter-footer')).toHaveCSS('position', 'sticky');
+    const box = await popup.boundingBox();
+    const viewport = page.viewportSize();
+    if (!box || !viewport) throw new Error('popup or viewport is missing');
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
   });
 });
