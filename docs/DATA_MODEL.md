@@ -11,8 +11,9 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 | `description` | `string` optional | Trimmed, max 280 characters. **Omit the field** when empty; never store `""`. |
 | `enrichedAt` | `number` optional | Epoch ms set by the external local enrichment process. The app only displays and preserves it. |
 | `vendorRaw` | `string` optional | Original parser vendor when it differs from the stored canonical `vendor`. Never overwritten once set. |
-| `parseSource` | `'regex' \| 'gemini'` optional | Which parser created the expense. Ingest only; omitted on manual and imported rows. |
-| `tagSource` | `string` optional | Set by the retag maintenance script as `vendorTag:<tier>`. Live ingest does not write this field. |
+| `parseSource` | `'gemini'` optional | Gmail ingest only; omitted on manual and imported rows. |
+| `tagSource` | `string` optional | Ingest writes `gemini` when tags were set. The retag maintenance script writes `vendorTag:<tier>`. |
+| `geminiConfidence` | `number` optional | Model confidence from Gmail ingest when Gemini returned a number. |
 
 `costType` is typed as `'credit' | 'debit'` in the app. Prepared import data also uses `'payment'` on some rows; that is out of scope for this schema.
 
@@ -20,7 +21,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 
 - Any short label is a valid primary. Trim, collapse inner whitespace, keep original casing, cap at 40 characters (`TAG_LIMITS.maxTagLength`). Firestore rules require each `tags[i]` string to be 1–40 characters. There is no membership check.
 - `config/tags.tagList` is a picker and spelling hint only. Comparisons use `sameTag()`. Editors and grouping pass the lists into `normalizeTags` / `displayTag` so a listed name is stored and labelled with list spelling; an unmatched primary is kept as given.
-- Ingest and migration scripts never read `config/tags` and never pass the lists, so vendor tags stay as written.
+- Gmail ingest loads `config/tags` once per run and passes `tagList` into `normalizeTags` so listed spelling is stored. Unlisted tags are kept. The retag maintenance script still writes vendor-map tags as given.
 - Grouping keys on `groupKey()` (lowercased primary). The label is `displayTag()` (list spelling when listed, otherwise first-seen). Unlisted primaries are their own group, marked in the UI as `"<tag> (not in tag list)"`.
 - A **legacy tag** is informational: a name retired from the picker. Saving it still succeeds. Pickers offer Untagged + `tagList`, plus current primaries labelled `(retired)` or `(not in list)`. The budget editor offers `tagList` only.
 
@@ -46,7 +47,7 @@ Deleting a tag in Settings moves the stored spelling to `legacyTagList` (suggest
 
 `extraTags?: string[]` on VendorTag is a **future** extension. Do not implement it yet. Extra tags are per-expense context from the local process.
 
-Ingest and the retag script match a canonical vendor against `users/{uid}/vendorTag` in four tiers. The first tier that yields **exactly one distinct tag** wins. Several keys with the same tag still count as one. If a tier yields more than one tag, matching stops (no guess, no fall-through) and the expense stays untagged.
+Gmail ingest does not apply vendor–tag tiers. It passes similar `vendorTag` rows to Gemini as hints only. The retag script still matches a canonical vendor against `users/{uid}/vendorTag` in four tiers. The first tier that yields **exactly one distinct tag** wins. Several keys with the same tag still count as one. If a tier yields more than one tag, matching stops (no guess, no fall-through) and the expense stays untagged.
 
 1. **exact** — canonical strings are equal.
 2. **upi** — full UPI ids are equal.
@@ -79,7 +80,7 @@ A separate local worker (not in this repo) may add extras and descriptions. The 
 - Uses `normalizeTags` semantics; [`shared/tagCases.json`](../shared/tagCases.json) is the executable spec.
 - Idempotency and rate-limit docs live at `users/{uid}/private/api/*` (clients cannot read or write `private/**`).
 
-Gmail ingest and Gemini must **not** produce extra tags or descriptions. Ingest writes `tags: [primary]` or `[]` plus the mirror.
+Gmail ingest may write 0–3 tags from Gemini (primary first) plus the `tag` mirror. It does not write `description`. Further extras and descriptions still come from the local enricher. Non-transaction mail is recorded only as `users/{uid}/private/gmail/processedIds/{mailId}` with `{mailId, at, status: 'ignored'}`.
 
 ## Vendor maintenance scripts
 

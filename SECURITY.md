@@ -56,7 +56,7 @@ Gmail access uses Google Identity Services with a single scope:
 *   Callable `connectGmail` / `disconnectGmail` require a signed-in allowlisted user.
 *   A Gmail account can be connected to only one Pennywise user at a time (`gmailConnections/{email}` index, not client-readable).
 *   Disconnecting stops the Gmail watch, revokes the token with Google, and deletes the secret. If Google reports the token as revoked (`invalid_grant`), the connection is marked disconnected.
-*   Only mail that matches one of your configured banks is parsed. Regex templates are tried first; the message text is sent to the Gemini API only when regex cannot parse it. The Gemini API key is read from Secret Manager.
+*   Only mail that matches one of your configured banks is parsed. Each match is sent to the Gemini API once (plus at most one retry on an invalid JSON shape). The Gemini API key is read from Secret Manager. Function logs record counters and error codes only, never email text, vendors, or amounts.
 *   Pub/Sub push is processed by Cloud Functions running as the Terraform functions service account.
 *   Function logs are structured JSON and identify users by a short hash of the `uid`.
 

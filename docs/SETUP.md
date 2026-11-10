@@ -405,7 +405,7 @@ For a more native experience, you can install Pennywise as a Progressive Web App
 
 ### Automatic expense tracking
 
-Gmail `users.watch` publishes new INBOX mail to Pub/Sub. The Cloud Function parses matching bank mail (regex first, Gemini fallback) into `users/{uid}/expense/{gmailMessageId}`. An hourly job renews the watch and backfills gaps. After each import, duplicate alerts are merged automatically or queued in **Settings → Duplicate Review**.
+Gmail `users.watch` publishes new INBOX mail to Pub/Sub. The Cloud Function sends matching bank mail to Gemini once and writes `users/{uid}/expense/{gmailMessageId}`. An hourly job renews the watch and backfills gaps. After each import, duplicate alerts are merged automatically or queued in **Settings → Duplicate Review**.
 
 New imports show up the next time the app loads data. Use **Settings → Reload Data** to pull them in sooner. **Settings** also shows the Gmail connection status and any last error.
 
@@ -415,7 +415,7 @@ You are responsible for **Gemini API usage/costs** on your Google Cloud / AI Stu
 
 1.  **Configure tags:** A new account starts with an empty tag picker (`config/tags` `tagList` defaults to `[]`). Any short label is a valid tag. The list is a spelling hint, not a membership gate. Demo mode is the exception and ships a sample list. See [docs/DATA_MODEL.md](DATA_MODEL.md).
 
-2.  **Configure banks (required for automation):** Open **Settings → Banks**. For each bank or card program that sends transaction emails, add a **display name** and one or more **match strings** (unique phrases that appear in those alerts, e.g. bank name + “debited” or “UPI”). Add several strings if templates differ slightly. Cloud Functions ingest only parses matching mail (regex first, Gemini when regex fails)—too few strings and you may miss mail; too generic and you may include noise.
+2.  **Configure banks (required for automation):** Open **Settings → Banks**. For each bank or card program that sends transaction emails, add a **display name** and one or more **match strings** (unique phrases that appear in those alerts, e.g. bank name + “debited” or “UPI”). Add several strings if templates differ slightly. Cloud Functions ingest only sends matching mail to Gemini—too few strings and you may miss mail; too generic and you may include noise. Each match is one Gemini call.
 
 3.  **Vendor tags (optional):** Map normalized vendor strings to a **primary** tag in **Settings → Manage Vendor Tags**; ingest attaches `tags: [primary]` (and the `tag` mirror) when the parsed vendor matches a map exactly. Use **Settings → Auto-tag Expenses** to apply your maps to older untagged expenses. Extra tags and notes come from a local enrichment process, not from Gmail. See [docs/DATA_MODEL.md](DATA_MODEL.md).
 

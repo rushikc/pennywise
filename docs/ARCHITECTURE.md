@@ -17,7 +17,7 @@ flowchart LR
   gmail["Gmail users.watch"]
   topic["Pub/Sub gmail-push"]
   push["onGmailPush"]
-  ingest["Ingest: bank match, regex, Gemini"]
+  ingest["Ingest: bank match, Gemini"]
   dedupe["Dedupe last 7 days"]
   sweep["hourlyGmailSweep"]
   secrets["Secret Manager"]
@@ -62,7 +62,7 @@ Sign-in is Firebase Auth with Google. A verified email can read live data only w
 
 `connectGmail` and `disconnectGmail` are callable functions. Connect stores the refresh token in Secret Manager and registers `users.watch` on the Terraform topic `gmail-push`.
 
-`onGmailPush` reads Gmail history, keeps mail that matches the user's banks, parses with regex first and Gemini when regex cannot, and writes `users/{uid}/expense/{gmailMessageId}`. After an import, duplicate detection scans expenses from the last 7 days.
+`onGmailPush` reads Gmail history, keeps mail that matches the user's banks, sends each match to Gemini once, and writes `users/{uid}/expense/{gmailMessageId}` with normalised vendor and 0–3 tags. Non-transactions get an ignored processed marker so they are not sent again. After an import, duplicate detection scans expenses from the last 7 days.
 
 `hourlyGmailSweep` runs every hour. It renews a watch when expiration is under 2 days, catches up on mail the push missed, and continues a resumable backfill of the last 30 days. It finds connected accounts in the top-level `gmailConnections` collection.
 

@@ -25,9 +25,9 @@
 </p>
 
 ---
-> **How email import works:** After you connect Gmail (read-only), Gmail push notifications land on a Pub/Sub topic and a Cloud Function reads new INBOX mail within seconds. Known bank templates are parsed with regex first; **Gemini** is the fallback for unparseable messages.  
+> **How email import works:** After you connect Gmail (read-only), Gmail push notifications land on a Pub/Sub topic and a Cloud Function reads new INBOX mail within seconds. Mail that matches your banks is sent to **Gemini** once; Gemini returns the expense JSON including tags.  
 > **Bank list (filter):** In **Settings → Banks** you add one or more entries with a display name and **match strings**. Only matching mail is parsed.  
-> **Practical limit:** Your bank or card issuer should send **consistent** alert layouts for the transactions you care about. If formats vary, adjust match strings or rely on Gemini. An hourly sweep renews `users.watch` and catches dropped push events.
+> **Practical limit:** Your bank or card issuer should send **consistent** alert layouts for the transactions you care about. If formats vary, adjust match strings. An hourly sweep renews `users.watch` and catches dropped push events.
 
 ## License
 
@@ -45,10 +45,10 @@ import, and separate layouts tuned for desktop and phone.
 ## Features
 
 * 📊 **Expense Tracking**: Easily add, edit, delete, and search your daily expenses with detailed inputs.
-* 📧 **Gmail + Gemini**: Connect Gmail in Settings. Push notifications plus an hourly sweep import messages that match **banks you configure**; regex parses known templates and **Gemini** fills in the rest. A new connection backfills the last 30 days.
-* 🏦 **Configurable banks**: Under **Settings → Banks**, add or remove banks and **match strings** so only relevant sender/templates are parsed (and, when regex fails, sent to the model).
+* 📧 **Gmail + Gemini**: Connect Gmail in Settings. Push notifications plus an hourly sweep import messages that match **banks you configure**. Each match is one **Gemini** call that returns the expense and tags. A new connection backfills the last 30 days.
+* 🏦 **Configurable banks**: Under **Settings → Banks**, add or remove banks and **match strings** so only relevant sender/templates are sent to the model.
 * 🏷️ **Tagging System**: Categorize expenses with custom tags for flexible and granular organization.
-* 🤖 **Auto Tagging**: Imported expenses get a **primary tag** automatically when their vendor matches one of your **vendor–tag maps**. Extra tags and notes are added later by a local enrichment process, not by Gmail/Gemini. **Settings → Auto-tag Expenses** applies the same maps to older untagged expenses from a date you pick.
+* 🤖 **Auto Tagging**: Imported expenses get up to three tags from Gemini (primary first), chosen from your tag list, with similar vendor–tag maps passed as hints. Extra tags and notes can still be added later by a local enrichment process. **Settings → Auto-tag Expenses** applies vendor–tag maps to older untagged expenses from a date you pick.
 * 🧹 **Duplicate Detection**: After each import, Cloud Functions look for duplicate alerts (for example the same payment reported by a card and a UPI app). Clear duplicates are hidden automatically; doubtful pairs wait in **Settings → Duplicate Review**, where you choose **Confirm duplicate** or **Not a duplicate**.
 * 🔗 **Merge & Bulk Actions**: Long-press to select several expenses on Home, then merge them into one expense or delete them together.
 * 📅 **Date Filtering**: Filter expenses by various time periods (e.g., 1 day, 7 days, 2 weeks, & more) and group them by day, vendor, tag, or cost.
@@ -175,7 +175,7 @@ pennywise/
 │   ├── gmail/              # Gmail connect/disconnect, push handler, hourly sweep, ingest
 │   ├── dedupe/             # Duplicate expense detection
 │   ├── shared/             # Generated copy of shared/gcpNames.json (predeploy cp; do not edit)
-│   └── src/parse/          # TypeScript parsers (bank regex + Gemini)
+│   └── src/parse/          # TypeScript parsers (bank match + Gemini)
 ├── infra/terraform/        # GCP resources firebase deploy cannot create
 ├── shared/
 │   ├── gcpNames.json       # Topic, region, and secret ids shared with Terraform and functions
@@ -241,8 +241,8 @@ Pennywise is built using a modern front-end architecture with the following key 
 
 1. **Bank routing config** is stored per user at `users/{uid}/config/emailParseBanks`. **Settings → Banks** edits this list.
 2. **Connect Gmail** in Settings uses Google Identity Services (`gmail.readonly`) and a callable function that stores the refresh token in Secret Manager. A Gmail account can be connected to only one Pennywise user.
-3. Gmail `users.watch` publishes to the Terraform topic `gmail-push`. The `onGmailPush` function reads `history.list`, keeps only mail that matches a bank, parses it with regex first and Gemini second, and writes `users/{uid}/expense/{gmailMessageId}`.
-4. Each imported expense gets its vendor normalized and, when a vendor–tag map matches exactly, a **primary** tag (`tags` array plus deprecated `tag` mirror). Extra tags and notes are not written here. A processed-message marker keeps imports idempotent.
+3. Gmail `users.watch` publishes to the Terraform topic `gmail-push`. The `onGmailPush` function reads `history.list`, keeps only mail that matches a bank, sends each match to Gemini once, and writes `users/{uid}/expense/{gmailMessageId}`.
+4. Each imported expense gets its vendor normalized and 0–3 tags from Gemini (`parseSource` / `tagSource` `gemini`, optional `geminiConfidence`). Non-transactions are stored only as an ignored processed marker. A processed-message marker keeps imports idempotent.
 5. An hourly scheduled function renews the watch (it expires after 7 days) and runs a catch-up plus a resumable 30-day backfill.
 6. Terraform owns the topic, service account, and secret shells. `firebase deploy` owns functions, Hosting, and Firestore rules/indexes. See [infra/terraform/README.md](infra/terraform/README.md).
 
