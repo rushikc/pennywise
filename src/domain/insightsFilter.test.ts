@@ -7,18 +7,23 @@ import {
   applyInsightsFilter,
   calendarDayCount,
   calendarMonthCount,
+  clearMonths,
   DEFAULT_INSIGHTS_FILTER,
   filterExpensesByRanges,
   isFutureMonth,
   istMidnight,
   istParts,
   monthRange,
+  normalizeInsightsFilter,
+  paidFromSubtitle,
+  periodSubtitle,
   resetInsightsFilterDraft,
   resolveComparisonRanges,
   resolveDateRanges,
   selectPeriod,
   summarizeFilter,
   toggleMonth,
+  togglePaymentSource,
   yearsForMonthPicker,
 } from './insightsFilter';
 
@@ -113,6 +118,14 @@ describe('summarizeFilter and mutual exclusion', () => {
     })).toBe('Mar, Apr 2026 · Days · Median');
   });
 
+  it('truncates three or more months in the period subtitle', () => {
+    expect(periodSubtitle({
+      ...DEFAULT_INSIGHTS_FILTER,
+      dateMode: 'months',
+      months: [{year: 2025, month: 12}, {year: 2026, month: 3}, {year: 2026, month: 5}],
+    })).toBe('Dec 2025 + 2 more');
+  });
+
   it('clears months when a period is picked', () => {
     const next = selectPeriod({
       ...DEFAULT_INSIGHTS_FILTER,
@@ -129,6 +142,16 @@ describe('summarizeFilter and mutual exclusion', () => {
     expect(next.months).toEqual([{year: 2026, month: 3}]);
   });
 
+  it('restores the previous preset when the last month is cleared', () => {
+    const withMonth = toggleMonth({...DEFAULT_INSIGHTS_FILTER, period: '7d'}, {year: 2026, month: 3});
+    expect(clearMonths(withMonth)).toMatchObject({dateMode: 'period', period: '7d', months: []});
+    expect(toggleMonth(withMonth, {year: 2026, month: 3})).toMatchObject({
+      dateMode: 'period',
+      period: '7d',
+      months: [],
+    });
+  });
+
   it('falls back to the previous period when applying months with none selected', () => {
     expect(applyInsightsFilter({
       ...DEFAULT_INSIGHTS_FILTER,
@@ -138,13 +161,32 @@ describe('summarizeFilter and mutual exclusion', () => {
     })).toMatchObject({dateMode: 'period', period: '7d', months: []});
   });
 
-  it('resets the draft to the current IST month, days, and median', () => {
-    expect(resetInsightsFilterDraft(now)).toEqual({
+  it('resets the draft to 1 month, days, median, and all sources', () => {
+    expect(resetInsightsFilterDraft()).toEqual(DEFAULT_INSIGHTS_FILTER);
+  });
+
+  it('summarizes paid-from selection', () => {
+    expect(paidFromSubtitle(DEFAULT_INSIGHTS_FILTER)).toBe('All');
+    expect(paidFromSubtitle(togglePaymentSource(DEFAULT_INSIGHTS_FILTER, 'HDFC|credit_card|1234'))).toBe('1 selected');
+    expect(summarizeFilter({
+      ...DEFAULT_INSIGHTS_FILTER,
+      paymentSourceKeys: ['HDFC|credit_card|1234'],
+    })).toBe('1 Month · Days · Median · 1 card');
+  });
+
+  it('normalizes incomplete persisted filters', () => {
+    expect(normalizeInsightsFilter({
       dateMode: 'months',
-      period: '30d',
-      months: [{year: 2026, month: 6}],
-      groupBy: 'days',
+      period: '7d',
+      months: [],
+      groupBy: 'vendor',
+    })).toEqual({
+      dateMode: 'period',
+      period: '7d',
+      months: [],
+      groupBy: 'vendor',
       statistic: 'median',
+      paymentSourceKeys: [],
     });
   });
 });

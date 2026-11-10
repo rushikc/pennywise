@@ -13,7 +13,9 @@ import {
   filterExpensesByRanges,
   inDateRanges,
   InsightsFilter,
+  istMidnight,
   istParts,
+  MONTH_SHORT,
   resolveComparisonRanges,
   resolveDateRanges,
 } from '../../domain/insightsFilter';
@@ -141,8 +143,6 @@ export const monthlyFigure = (
   return sumCost(expenses) / calendarMonthCount(asFilter(range), now.valueOf(), expenses);
 };
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 export const periodChange = (
   expenses: InsightExpense[],
   range: DateRange | InsightsFilter,
@@ -229,32 +229,77 @@ export const distributionSlices = (
 
 export type TrendPoint = {date: string; total: number | null};
 
-export const dailyTrend = (
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const dayKey = (parts: {year: number; month: number; day: number}): string => {
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+};
+
+const spendByDay = (
   expenses: InsightExpense[],
-  ranges: {start: number; end: number}[] = [],
-): TrendPoint[] => {
-  const days = new Map<string, {label: string; total: number; ts: number}>();
+  ranges: {start: number; end: number}[],
+): Map<string, number> => {
+  const days = new Map<string, number>();
   expenses.forEach((expense) => {
     if (ranges.length > 0 && !inDateRanges(expense.date, ranges)) {
       return;
     }
-    const parts = istParts(expense.date);
-    const key = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
-    const current = days.get(key) || {
-      label: `${parts.day} ${MONTH_SHORT[parts.month - 1]}`,
-      total: 0,
-      ts: Date.UTC(parts.year, parts.month - 1, parts.day),
-    };
-    current.total += Number(expense.cost);
-    days.set(key, current);
+    const key = dayKey(istParts(expense.date));
+    days.set(key, (days.get(key) || 0) + Number(expense.cost));
   });
-  const ordered = Array.from(days.values()).sort((a, b) => a.ts - b.ts);
+  return days;
+};
+
+const fillRangeDays = (
+  range: {start: number; end: number},
+  spent: Map<string, number>,
+): TrendPoint[] => {
+  const first = istParts(range.start);
+  let ts = istMidnight(first.year, first.month, first.day);
+  const points: TrendPoint[] = [];
+  while (ts <= range.end) {
+    const parts = istParts(ts);
+    points.push({
+      date: `${parts.day} ${MONTH_SHORT[parts.month - 1]}`,
+      total: spent.get(dayKey(parts)) || 0,
+    });
+    ts += DAY_MS;
+  }
+  return points;
+};
+
+export const dailyTrend = (
+  expenses: InsightExpense[],
+  ranges: {start: number; end: number}[] = [],
+  filter: InsightsFilter = DEFAULT_INSIGHTS_FILTER,
+): TrendPoint[] => {
+  const spent = spendByDay(expenses, ranges);
+  if (filter.groupBy === 'days' && ranges.length > 0) {
+    const points: TrendPoint[] = [];
+    ranges.forEach((range, index) => {
+      if (index > 0 && range.start > ranges[index - 1].end + 1) {
+        points.push({date: '', total: null});
+      }
+      points.push(...fillRangeDays(range, spent));
+    });
+    return points;
+  }
+  const ordered = Array.from(spent.entries())
+    .map(([key, total]) => {
+      const [year, month, day] = key.split('-').map(Number);
+      return {
+        date: `${day} ${MONTH_SHORT[month - 1]}`,
+        total,
+        ts: Date.UTC(year, month - 1, day),
+      };
+    })
+    .sort((a, b) => a.ts - b.ts);
   const points: TrendPoint[] = [];
   ordered.forEach((item, index) => {
-    if (index > 0 && item.ts - ordered[index - 1].ts > 24 * 60 * 60 * 1000) {
+    if (index > 0 && item.ts - ordered[index - 1].ts > DAY_MS) {
       points.push({date: '', total: null});
     }
-    points.push({date: item.label, total: item.total});
+    points.push({date: item.date, total: item.total});
   });
   return points;
 };
@@ -281,5 +326,17 @@ export const paymentSourceBreakdown = (
     current.spent += Number(expense.cost);
     groups.set(key, current);
   }
-  return Array.from(groups.values()).sort((a, b) => b.spent - a.spent);
+  return Array.from(groups.values()).sort((a, b) => {
+    if (a.key === 'unknown') {
+      return 1;
+    }
+    if (b.key === 'unknown') {
+      return -1;
+    }
+    return b.spent - a.spent;
+  });
+};
+
+export const hasNamedPaymentSources = (rows: PaymentSourceRow[]): boolean => {
+  return rows.some((row) => row.key !== 'unknown');
 };

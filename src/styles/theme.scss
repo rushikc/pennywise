@@ -120,6 +120,10 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   --section-gap: 16px;
   --control-height: 36px;
   --insights-filter-popup-width: 100%;
+  --insights-filter-panel-min-height: 0;
+  --insights-filter-tabs-width: 34%;
+  --insights-filter-max-height: 85vh;
+  --bottom-nav-offset: 64px;
 
   // Type
   --font-size-display: 24px;
@@ -174,7 +178,10 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     --font-size-body: 15px;
     --font-size-subtext: 13px;
     --font-size-caption: 12px;
-    --insights-filter-popup-width: 36rem;
+    --insights-filter-popup-width: 42rem;
+    --insights-filter-panel-min-height: 22rem;
+    --insights-filter-tabs-width: 30%;
+    --insights-filter-max-height: 80vh;
   }
 }
 

@@ -43,6 +43,7 @@ export type InsightsFilter = {
   months: MonthKey[];
   groupBy: GroupByOption;
   statistic: CalculationOption;
+  paymentSourceKeys: string[];
 };
 
 export type DateBound = {
@@ -56,6 +57,19 @@ export const DEFAULT_INSIGHTS_FILTER: InsightsFilter = {
   months: [],
   groupBy: 'days',
   statistic: 'median',
+  paymentSourceKeys: [],
+};
+
+const isDateRange = (value: unknown): value is DateRange => {
+  return typeof value === 'string' && value in RANGE_DAYS;
+};
+
+const isGroupBy = (value: unknown): value is GroupByOption => {
+  return groupByOptions.some((option) => option.id === value);
+};
+
+const isStatistic = (value: unknown): value is CalculationOption => {
+  return calculationOptions.some((option) => option.id === value);
 };
 
 const istFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -100,16 +114,41 @@ export const cloneInsightsFilter = (filter: InsightsFilter): InsightsFilter => (
   months: filter.months.map((item) => ({...item})),
   groupBy: filter.groupBy,
   statistic: filter.statistic,
+  paymentSourceKeys: [...filter.paymentSourceKeys],
 });
 
-export const resetInsightsFilterDraft = (nowMs: number): InsightsFilter => {
-  const now = istParts(nowMs);
+export const resetInsightsFilterDraft = (): InsightsFilter => {
+  return cloneInsightsFilter(DEFAULT_INSIGHTS_FILTER);
+};
+
+export const normalizeInsightsFilter = (raw: unknown): InsightsFilter => {
+  const source = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const months = Array.isArray(source.months)
+    ? source.months
+      .map((item) => {
+        if (!item || typeof item !== 'object') {
+          return null;
+        }
+        const year = Number((item as MonthKey).year);
+        const month = Number((item as MonthKey).month);
+        if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+          return null;
+        }
+        return {year, month};
+      })
+      .filter((item): item is MonthKey => item !== null)
+    : [];
+  const paymentSourceKeys = Array.isArray(source.paymentSourceKeys)
+    ? source.paymentSourceKeys.filter((item): item is string => typeof item === 'string')
+    : [];
+  const dateMode = source.dateMode === 'months' && months.length > 0 ? 'months' : 'period';
   return {
-    dateMode: 'months',
-    period: '30d',
-    months: [{year: now.year, month: now.month}],
-    groupBy: 'days',
-    statistic: 'median',
+    dateMode,
+    period: isDateRange(source.period) ? source.period : DEFAULT_INSIGHTS_FILTER.period,
+    months: dateMode === 'months' ? months : [],
+    groupBy: isGroupBy(source.groupBy) ? source.groupBy : DEFAULT_INSIGHTS_FILTER.groupBy,
+    statistic: isStatistic(source.statistic) ? source.statistic : DEFAULT_INSIGHTS_FILTER.statistic,
+    paymentSourceKeys,
   };
 };
 
@@ -125,6 +164,13 @@ export const toggleMonth = (filter: InsightsFilter, key: MonthKey): InsightsFilt
   const months = selected
     ? filter.months.filter((item) => !sameMonth(item, key))
     : [...filter.months, key].sort((a, b) => a.year - b.year || a.month - b.month);
+  if (months.length === 0) {
+    return {
+      ...filter,
+      dateMode: 'period',
+      months: [],
+    };
+  }
   return {
     ...filter,
     dateMode: 'months',
@@ -134,9 +180,25 @@ export const toggleMonth = (filter: InsightsFilter, key: MonthKey): InsightsFilt
 
 export const clearMonths = (filter: InsightsFilter): InsightsFilter => ({
   ...filter,
-  dateMode: 'months',
+  dateMode: 'period',
   months: [],
 });
+
+export const selectAllPaymentSources = (filter: InsightsFilter): InsightsFilter => ({
+  ...filter,
+  paymentSourceKeys: [],
+});
+
+export const togglePaymentSource = (filter: InsightsFilter, key: string): InsightsFilter => {
+  if (filter.paymentSourceKeys.length === 0) {
+    return {...filter, paymentSourceKeys: [key]};
+  }
+  const selected = filter.paymentSourceKeys.includes(key);
+  const paymentSourceKeys = selected
+    ? filter.paymentSourceKeys.filter((item) => item !== key)
+    : [...filter.paymentSourceKeys, key];
+  return {...filter, paymentSourceKeys};
+};
 
 export const applyInsightsFilter = (draft: InsightsFilter): InsightsFilter => {
   if (draft.dateMode === 'months' && draft.months.length === 0) {
@@ -225,8 +287,8 @@ export const calendarMonthCount = (filter: InsightsFilter, nowMs: number, expens
 };
 
 export const periodSubtitle = (filter: InsightsFilter): string => {
-  if (filter.dateMode === 'months') {
-    return 'Custom months';
+  if (filter.dateMode === 'months' && filter.months.length > 0) {
+    return summarizeMonths(filter.months);
   }
   return filterOptions.find((option) => option.id === filter.period)?.label ?? filter.period;
 };
@@ -239,15 +301,22 @@ export const statisticSubtitle = (filter: InsightsFilter): string => {
   return calculationOptions.find((option) => option.id === filter.statistic)?.label ?? filter.statistic;
 };
 
-export const monthsSubtitle = (filter: InsightsFilter): string => {
-  if (filter.dateMode !== 'months' || filter.months.length === 0) {
-    return 'None';
+export const paidFromSubtitle = (filter: InsightsFilter): string => {
+  if (filter.paymentSourceKeys.length === 0) {
+    return 'All';
   }
-  return summarizeMonths(filter.months);
+  return `${filter.paymentSourceKeys.length} selected`;
 };
 
 export const summarizeMonths = (months: MonthKey[]): string => {
   const sorted = [...months].sort((a, b) => a.year - b.year || a.month - b.month);
+  if (sorted.length === 0) {
+    return '';
+  }
+  if (sorted.length > 2) {
+    const first = sorted[0];
+    return `${MONTH_SHORT[first.month - 1]} ${first.year} + ${sorted.length - 1} more`;
+  }
   const years = new Set(sorted.map((item) => item.year));
   if (years.size === 1) {
     const year = sorted[0].year;
@@ -257,10 +326,13 @@ export const summarizeMonths = (months: MonthKey[]): string => {
 };
 
 export const summarizeFilter = (filter: InsightsFilter): string => {
-  const dateLabel = filter.dateMode === 'months' && filter.months.length > 0
-    ? summarizeMonths(filter.months)
-    : periodSubtitle({...filter, dateMode: 'period'});
-  return `${dateLabel} · ${groupBySubtitle(filter)} · ${statisticSubtitle(filter)}`;
+  const dateLabel = periodSubtitle(filter);
+  const core = `${dateLabel} · ${groupBySubtitle(filter)} · ${statisticSubtitle(filter)}`;
+  if (filter.paymentSourceKeys.length === 0) {
+    return core;
+  }
+  const count = filter.paymentSourceKeys.length;
+  return `${core} · ${count} card${count === 1 ? '' : 's'}`;
 };
 
 export const yearsForMonthPicker = (

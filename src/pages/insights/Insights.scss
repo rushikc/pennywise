@@ -5,7 +5,6 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 .statistics-container {
   padding: var(--card-padding);
-  margin-bottom: 120px;
 }
 
 .insights-page {
@@ -21,10 +20,6 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     flex-wrap: wrap;
     gap: var(--space-md);
     margin-bottom: var(--space-lg);
-
-    .ant-select {
-      min-width: 140px;
-    }
   }
 
   .insights-stat-card {
@@ -193,7 +188,15 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 }
 
 .insights-page--phone {
-  padding-bottom: var(--space-xl);
+  padding-bottom: calc(var(--bottom-nav-offset) + var(--space-xl));
+
+  .insights-filters {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding-block: var(--space-sm);
+    background: var(--bg-primary);
+  }
 }
 
 
@@ -586,6 +589,18 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   }
 }
 
+.insights-paid-from-label,
+.insights-paid-from-unknown {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insights-paid-from-unknown {
+  color: var(--text-muted);
+}
+
 .insights-filter-paper {
   width: var(--insights-filter-popup-width);
   max-width: 100%;
@@ -593,14 +608,39 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 .insights-filter-drawer {
   width: 100%;
+  max-height: var(--insights-filter-max-height);
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .insights-filter-popup {
   display: flex;
   flex-direction: column;
-  max-height: 80vh;
+  max-height: var(--insights-filter-max-height);
   background: var(--bg-card);
   color: var(--text-primary);
+}
+
+.insights-filter-handle {
+  width: var(--space-2xl);
+  height: var(--space-xs);
+  margin: var(--space-sm) auto 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-color);
+}
+
+.insights-filter-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.insights-filter-sheet-title {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-semibold);
 }
 
 .insights-filter-body {
@@ -612,7 +652,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 .insights-filter-tabs {
   display: flex;
   flex-direction: column;
-  flex: 0 0 30%;
+  flex: 0 0 var(--insights-filter-tabs-width);
   border-right: 1px solid var(--border-color);
   overflow-y: auto;
 }
@@ -649,8 +689,20 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 .insights-filter-panel {
   flex: 1;
+  min-height: var(--insights-filter-panel-min-height);
   padding: var(--space-md);
   overflow-y: auto;
+}
+
+.insights-filter-section-label {
+  margin: 0 0 var(--space-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.insights-filter-divider {
+  margin: var(--space-md) 0;
 }
 
 .insights-filter-options,
@@ -660,11 +712,21 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   gap: var(--space-sm);
 }
 
+.insights-filter-year-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-sm);
+}
+
+.insights-filter-year-picker {
+  position: relative;
+}
+
 .insights-filter-year-header {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-bottom: var(--space-sm);
   padding: 0;
   border: 0;
   background: transparent;
@@ -672,6 +734,62 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+}
+
+.insights-year-overlay {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+  max-height: calc(var(--space-2xl) * 5);
+  overflow-y: auto;
+  padding: var(--space-xs);
+  transform: translateX(-50%);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.insights-year-option {
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+
+.insights-year-option--active {
+  background: var(--accent-blue);
+  color: var(--on-accent);
+}
+
+.insights-paid-from-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.insights-paid-from-row {
+  width: 100%;
+  padding: var(--space-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--font-size-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.insights-paid-from-row--active {
+  border-color: var(--accent-blue);
+  background: var(--accent-blue-subtle);
 }
 
 .insights-month-meta {
@@ -703,6 +821,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   justify-content: space-between;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
+  padding-bottom: max(var(--space-md), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border-color);
   background: var(--bg-card);
   position: sticky;
@@ -715,8 +834,6 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 }
 
 .insights-filter-popup--phone {
-  min-height: 60vh;
-
   .insights-filter-tab {
     padding: var(--space-xs) var(--space-sm);
   }

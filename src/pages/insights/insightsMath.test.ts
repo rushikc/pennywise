@@ -6,13 +6,14 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import dayjs from 'dayjs';
 import {makeExpense} from '../../testUtils';
 import {splitForStats} from '../../domain/exclusion';
-import {DEFAULT_INSIGHTS_FILTER} from '../../domain/insightsFilter';
+import {DEFAULT_INSIGHTS_FILTER, resolveDateRanges} from '../../domain/insightsFilter';
 import {
   dailyFigure,
   dailyTrend,
   distributionSlices,
   expensesForFilter,
   expensesInRange,
+  hasNamedPaymentSources,
   InsightExpense,
   monthlyFigure,
   paymentSourceBreakdown,
@@ -122,6 +123,20 @@ describe('insightsMath', () => {
     expect(sumCost(included)).toBe(300);
     expect(monthlyFigure(included, filter, 'median', now)).toBe(150);
     expect(dailyTrend(included).some((point) => point.total === null)).toBe(true);
+    const ranges = resolveDateRanges(filter, now.valueOf());
+    const filled = dailyTrend(included, ranges, filter);
+    expect(filled.some((point) => point.total === 0)).toBe(true);
+    expect(filled.some((point) => point.total === null)).toBe(true);
+  });
+
+  it('plots empty days as zero for a contiguous preset', () => {
+    const rows = [expense('2026-10-11T15:00:00+05:30', 200, 'Cafe')];
+    const ranges = resolveDateRanges(DEFAULT_INSIGHTS_FILTER, now.valueOf());
+    const points = dailyTrend(rows, ranges, DEFAULT_INSIGHTS_FILTER);
+    expect(points.length).toBeGreaterThan(1);
+    expect(points.some((point) => point.total === 0)).toBe(true);
+    expect(points.some((point) => point.total === 200)).toBe(true);
+    expect(points.every((point) => point.total !== null)).toBe(true);
   });
 
   it('returns zeros and no vendors for an empty list', () => {
@@ -149,5 +164,17 @@ describe('insightsMath', () => {
       {key: 'HDFC|credit_card|1234', label: 'HDFC Credit Card ••1234', count: 2, spent: 140},
       {key: 'unknown', label: 'Unknown', count: 1, spent: 10},
     ]);
+  });
+
+  it('keeps Unknown last even when it spent more, and hides all-unknown cards', () => {
+    const rows = [
+      makeExpense({cost: 10, paymentSource: {kind: 'credit_card', last4: '1234', bank: 'HDFC'}}),
+      makeExpense({cost: 50}),
+      makeExpense({cost: 40}),
+    ];
+    const breakdown = paymentSourceBreakdown(splitForStats(rows, []).included);
+    expect(breakdown.map((row) => row.key)).toEqual(['HDFC|credit_card|1234', 'unknown']);
+    expect(hasNamedPaymentSources(breakdown)).toBe(true);
+    expect(hasNamedPaymentSources(paymentSourceBreakdown([makeExpense({cost: 10})]))).toBe(false);
   });
 });

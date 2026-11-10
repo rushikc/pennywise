@@ -4,10 +4,10 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Chip, Container, IconButton} from '@mui/material';
+import {Chip, Container, IconButton, Tooltip} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import FilterListIcon from '@mui/icons-material/FilterList';
-import {Button, Card, Col, Row, Select, Statistic, Table} from 'antd';
+import {Button, Card, Col, Row, Statistic, Table} from 'antd';
 import {DownloadOutlined} from '@ant-design/icons';
 import {ExpenseAPI} from '../../api/ExpenseAPI';
 import {sortByKey} from '../../utility/utility';
@@ -37,6 +37,7 @@ import {
   distributionSlices,
   expensesForFilter,
   formatInr,
+  hasNamedPaymentSources,
   paymentSourceBreakdown,
   monthlyFigure,
   periodChange,
@@ -54,7 +55,6 @@ import InsightsFilterPopup from './InsightsFilterPopup';
 const Insights: React.FC = () => {
   const isDesktop = useIsDesktop();
   const {tagList, legacyTagList, excludedTags, paymentSources} = useSelector(selectExpense);
-  const [selectedPaymentKeys, setSelectedPaymentKeys] = useState<string[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [applied, setApplied] = useState<InsightsFilter>(DEFAULT_INSIGHTS_FILTER);
@@ -93,8 +93,8 @@ const Insights: React.FC = () => {
     [filtered, excludedTags],
   );
   const included = useMemo(
-    () => filterExpensesByPaymentSource(includedAll, selectedPaymentKeys),
-    [includedAll, selectedPaymentKeys],
+    () => filterExpensesByPaymentSource(includedAll, applied.paymentSourceKeys),
+    [includedAll, applied.paymentSourceKeys],
   );
   const includedAllDates = useMemo(
     () => splitForStats(expenses, excludedTags).included,
@@ -104,7 +104,7 @@ const Insights: React.FC = () => {
   const daily = dailyFigure(included, applied, applied.statistic);
   const monthly = monthlyFigure(included, applied, applied.statistic);
   const change = periodChange(includedAllDates, applied);
-  const trend = dailyTrend(included, ranges);
+  const trend = dailyTrend(included, ranges, applied);
   const slices = distributionSlices(included, applied.groupBy, {tagList, legacyTagList});
   const chartSlices = !isDesktop && selectedItems.length > 0
     ? slices.filter((slice) => selectedItems.includes(slice.name))
@@ -234,21 +234,9 @@ const Insights: React.FC = () => {
     >
       <h1 className="insights-title">Insights</h1>
 
-      {isDesktop && (
-        <div className="insights-filters">
-          {filterTrigger}
-          <Select
-            data-testid="insights-paid-from"
-            aria-label="Paid from"
-            mode="multiple"
-            allowClear
-            placeholder="Paid from"
-            value={selectedPaymentKeys}
-            onChange={(value) => setSelectedPaymentKeys(value as string[])}
-            options={paidFromOptions}
-          />
-        </div>
-      )}
+      <div className="insights-filters">
+        {filterTrigger}
+      </div>
 
       <Row gutter={isDesktop ? desktop.space.lg : [phone.space.lg, phone.space.lg]}>
         <Col span={isDesktop ? 6 : 24}>
@@ -289,18 +277,38 @@ const Insights: React.FC = () => {
         </Col>
       </Row>
 
-      <Card title="By payment source" className="insights-section" data-testid="insights-paid-from-card">
-        <Table
-          rowKey="key"
-          dataSource={paidFromRows}
-          pagination={false}
-          columns={[
-            {title: 'Source', dataIndex: 'label'},
-            {title: 'Count', dataIndex: 'count', width: isDesktop ? 80 : 64},
-            {title: 'Spent', dataIndex: 'spent', render: (value: number) => formatInr(value)},
-          ]}
-        />
-      </Card>
+      {hasNamedPaymentSources(paidFromRows) && (
+        <Card title="By payment source" className="insights-section" data-testid="insights-paid-from-card">
+          <Table
+            rowKey="key"
+            dataSource={paidFromRows}
+            pagination={false}
+            tableLayout={isDesktop ? 'auto' : 'fixed'}
+            columns={[
+              {
+                title: 'Source',
+                dataIndex: 'label',
+                ellipsis: !isDesktop,
+                render: (label: string, row: {key: string}) => {
+                  const text = (
+                    <span className={row.key === 'unknown' ? 'insights-paid-from-unknown' : 'insights-paid-from-label'}>
+                      {label}
+                    </span>
+                  );
+                  return isDesktop ? text : <Tooltip title={label}>{text}</Tooltip>;
+                },
+              },
+              {title: 'Count', dataIndex: 'count', width: isDesktop ? 80 : 64, align: 'right' as const},
+              {
+                title: 'Spent',
+                dataIndex: 'spent',
+                align: 'right' as const,
+                render: (value: number) => formatInr(value),
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       <Card
         title="Top vendors"
@@ -335,50 +343,24 @@ const Insights: React.FC = () => {
         draft={draft}
         expenses={expenses}
         nowMs={nowMs}
+        paidFromOptions={paidFromOptions}
         onDraftChange={setDraft}
         onApply={applyFilter}
         onCancel={closeFilter}
       />
 
       {!isDesktop && (
-        <>
-          <div className="buttons-container">
-            <div className="filter-button">
-              {filterTrigger}
-            </div>
-            <div className="insights-phone-paid-from" data-testid="insights-paid-from">
-              {paidFromOptions.map((option) => {
-                const selected = selectedPaymentKeys.includes(option.value);
-                return (
-                  <Chip
-                    key={option.value}
-                    label={option.label}
-                    size="small"
-                    color="primary"
-                    variant={selected ? 'filled' : 'outlined'}
-                    onClick={() => {
-                      setSelectedPaymentKeys(selected
-                        ? selectedPaymentKeys.filter((key) => key !== option.value)
-                        : [...selectedPaymentKeys, option.value]);
-                    }}
-                    className="filter-chip"
-                  />
-                );
-              })}
-            </div>
-          </div>
-          <SelectionPanel
-            show={showSelectionPanel}
-            onClose={() => setShowSelectionPanel(false)}
-            selectedItems={selectedItems}
-            onItemsChange={setSelectedItems}
-            availableItems={availableItems}
-            unlistedItems={new Set(
-              slices.filter((slice) => slice.unlisted).map((slice) => slice.name),
-            )}
-            panelRef={selectionPanelRef}
-          />
-        </>
+        <SelectionPanel
+          show={showSelectionPanel}
+          onClose={() => setShowSelectionPanel(false)}
+          selectedItems={selectedItems}
+          onItemsChange={setSelectedItems}
+          availableItems={availableItems}
+          unlistedItems={new Set(
+            slices.filter((slice) => slice.unlisted).map((slice) => slice.name),
+          )}
+          panelRef={selectionPanelRef}
+        />
       )}
     </Container>
   );
