@@ -170,6 +170,23 @@ describe('runHourlySweep', () => {
       if (href.includes('/token')) {
         return {ok: true, json: async () => ({access_token: 'at'})};
       }
+      if (href.includes('generativelanguage.googleapis.com')) {
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [{
+              content: {parts: [{text: JSON.stringify({
+                isTransaction: true,
+                cost: 1234.5,
+                costType: 'debit',
+                vendor: 'AMAZON',
+                type: 'credit-card',
+                tags: [],
+              })}]},
+            }],
+          }),
+        };
+      }
       if (href.includes('/history')) {
         return {
           ok: true,
@@ -207,7 +224,7 @@ describe('runHourlySweep', () => {
       projectId: 'p',
       clientId: 'id',
       clientSecret: 'secret',
-      geminiKey: '',
+      geminiKey: 'k',
       fetchImpl,
       nowMs,
     });

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const {
   processConnectedUser,
   parseAndSaveMessage,
+  ingestMessageById,
   saveParsedExpense,
   ingestDocPaths,
   processedIdPath,
@@ -141,6 +142,38 @@ function hdfcMessage(id) {
   };
 }
 
+function geminiExpense(overrides = {}) {
+  return {
+    isTransaction: true,
+    cost: 1234.5,
+    costType: 'debit',
+    vendor: 'AMAZON',
+    type: 'credit-card',
+    tags: [],
+    ...overrides,
+  };
+}
+
+function geminiJson(body) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{content: {parts: [{text: JSON.stringify(body)}]}}],
+    }),
+  };
+}
+
+function withGemini(fetchImpl, body = geminiExpense()) {
+  return async (url, init) => {
+    if (String(url).includes('generativelanguage.googleapis.com')) {
+      const payload = typeof body === 'function' ? body() : body;
+      return geminiJson(payload);
+    }
+    return fetchImpl(url, init);
+  };
+}
+
 function connectedDb(extra = {}) {
   const db = collectionStore();
   db.docs.set('users/u1/private/gmail', {
@@ -200,50 +233,46 @@ describe('saveParsedExpense', () => {
     assert.equal(db.docs.get('users/u1/expense/msg-1').tag, null);
   });
 
-  it('writes tags array and the tag mirror from a vendor map', async () => {
+  it('writes tags array and the tag mirror from parsed tags', async () => {
     const db = collectionStore();
     const created = await saveParsedExpense(
       db,
       'u1',
       {id: 'msg-2', internalDate: '10'},
-      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi'},
-      [{vendor: 'SHOP', tag: 'food'}],
+      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi', tags: ['food']},
+      ['food'],
       100,
     );
     assert.equal(created.created, true);
     assert.deepEqual(created.expense.tags, ['food']);
     assert.equal(created.expense.tag, 'food');
+    assert.equal(created.expense.parseSource, 'gemini');
+    assert.equal(created.expense.tagSource, 'gemini');
   });
 
-  it('keeps the trimmed original vendor tag without canonicalising against a list', async () => {
+  it('canonicalises a listed case variant and keeps an unlisted tag', async () => {
     const db = collectionStore();
-    const created = await saveParsedExpense(
+    const listed = await saveParsedExpense(
       db,
       'u1',
       {id: 'msg-food-space', internalDate: '10'},
-      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi'},
-      [{vendor: 'SHOP', tag: ' Food '}],
+      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi', tags: ['FOOD']},
+      ['food'],
       100,
     );
-    assert.deepEqual(created.expense.tags, ['Food']);
-    assert.equal(created.expense.tag, 'Food');
-  });
-
-  it('keeps a vendor tag that is not in the tag list', async () => {
-    const db = collectionStore();
-    const created = await saveParsedExpense(
+    assert.deepEqual(listed.expense.tags, ['food']);
+    const unlisted = await saveParsedExpense(
       db,
       'u1',
       {id: 'msg-unknown-tag', internalDate: '10'},
-      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi'},
-      [{vendor: 'SHOP', tag: 'mystery'}],
+      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi', tags: ['mystery']},
+      ['food'],
       100,
     );
-    assert.deepEqual(created.expense.tags, ['mystery']);
-    assert.equal(created.expense.tag, 'mystery');
+    assert.deepEqual(unlisted.expense.tags, ['mystery']);
   });
 
-  it('works when config/tags is missing', async () => {
+  it('does not read config/tags; the list is an argument', async () => {
     const db = collectionStore();
     const origDoc = db.doc.bind(db);
     const paths = [];
@@ -255,8 +284,8 @@ describe('saveParsedExpense', () => {
       db,
       'u1',
       {id: 'msg-no-config', internalDate: '10'},
-      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi'},
-      [{vendor: 'SHOP', tag: 'mystery'}],
+      {cost: 12, costType: 'debit', vendor: 'Shop', type: 'upi', tags: ['mystery']},
+      [],
       100,
     );
     assert.equal(created.created, true);
@@ -423,8 +452,8 @@ describe('processConnectedUser history 404', () => {
       db,
       uid: 'u1',
       accessToken: 'at',
-      geminiKey: '',
-      fetchImpl,
+      geminiKey: 'k',
+      fetchImpl: withGemini(fetchImpl),
       nowMs: 50,
     });
     assert.equal(listed.length, 2);
@@ -577,8 +606,8 @@ describe('processConnectedUser fetch errors', () => {
         db,
         uid: 'u1',
         accessToken: 'at',
-        geminiKey: '',
-        fetchImpl,
+        geminiKey: 'k',
+        fetchImpl: withGemini(fetchImpl, geminiExpense({cost: 199, vendor: 'NETFLIX', type: 'credit-card'})),
         nowMs: 50,
       }),
       /gmail_fetch_failed/,
@@ -717,64 +746,112 @@ function hdfcUnparsedMessage(id) {
   };
 }
 
-describe('parseAndSaveMessage vendor normalisation', () => {
+describe('parseAndSaveMessage gemini ingest', () => {
   const banks = [{displayName: 'HDFC', matchStrings: ['HDFC Bank']}];
 
-  it('stores a normalised HDFC UPI vendor, vendorRaw, parseSource, and a name-tier tag', async () => {
+  it('calls Gemini for a bank-matched email and stores tags, sources, and confidence', async () => {
     const db = collectionStore();
+    let geminiCalls = 0;
     const result = await parseAndSaveMessage({
       db,
       uid: 'u1',
       message: hdfcUpiMaskedMessage('upi-1'),
       banks,
       vendorTags: [{vendor: 'JOHN DOE JOHNDOE12@okaxis', tag: 'food'}],
-      geminiKey: '',
+      tagList: ['food'],
+      geminiKey: 'k',
       fetchImpl: async () => {
+        geminiCalls += 1;
+        return geminiJson(geminiExpense({
+          cost: 250,
+          vendor: '(JOHN DOE) ****1234@ybl',
+          type: 'upi',
+          tags: ['food'],
+          confidence: 0.86,
+        }));
+      },
+      nowMs: 100,
+    });
+    assert.equal(geminiCalls, 1);
+    assert.equal(result.created, true);
+    assert.equal(result.parser, 'gemini');
+    const expense = db.docs.get('users/u1/expense/upi-1');
+    assert.equal(expense.vendor, 'JOHN DOE ****1234@YBL');
+    assert.equal(expense.vendorRaw, '(JOHN DOE) ****1234@ybl');
+    assert.equal(expense.parseSource, 'gemini');
+    assert.equal(expense.tagSource, 'gemini');
+    assert.equal(expense.geminiConfidence, 0.86);
+    assert.deepEqual(expense.tags, ['food']);
+  });
+
+  it('never calls Gemini for a non-bank email', async () => {
+    const db = collectionStore();
+    let geminiCalls = 0;
+    const result = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: {
+        id: 'other',
+        payload: {
+          headers: [{name: 'Subject', value: 'Boarding pass'}],
+          body: {data: Buffer.from('Your flight itinerary').toString('base64url')},
+        },
+      },
+      banks,
+      vendorTags: [],
+      geminiKey: 'k',
+      fetchImpl: async () => {
+        geminiCalls += 1;
         throw new Error('gemini should not run');
       },
       nowMs: 100,
     });
-    assert.equal(result.created, true);
-    assert.equal(result.parser, 'regex');
-    assert.equal(result.tagTier, 'name');
-    const expense = db.docs.get('users/u1/expense/upi-1');
-    assert.equal(expense.vendor, 'JOHN DOE ****1234@YBL');
-    assert.equal(expense.vendorRaw, '(JOHN DOE) ****1234@ybl');
-    assert.equal(expense.parseSource, 'regex');
-    assert.deepEqual(expense.tags, ['food']);
+    assert.equal(geminiCalls, 0);
+    assert.equal(result.reason, 'bank');
   });
 
-  it('stores parseSource gemini when regex misses', async () => {
+  it('writes only an ignored marker and does not call Gemini on a second run', async () => {
     const db = collectionStore();
-    const result = await parseAndSaveMessage({
+    let geminiCalls = 0;
+    const fetchImpl = async () => {
+      geminiCalls += 1;
+      return geminiJson({isTransaction: false});
+    };
+    const first = await parseAndSaveMessage({
       db,
       uid: 'u1',
-      message: hdfcUnparsedMessage('g-1'),
+      message: hdfcUnparsedMessage('otp-1'),
       banks,
       vendorTags: [],
       geminiKey: 'k',
-      fetchImpl: async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          candidates: [{
-            content: {parts: [{text: JSON.stringify({
-              cost: 50, costType: 'debit', vendor: 'ACME STORE (UPI: x@bank)', type: 'upi',
-            })}]},
-          }],
-        }),
-      }),
+      fetchImpl,
       nowMs: 100,
     });
-    assert.equal(result.created, true);
-    assert.equal(result.parser, 'gemini');
-    const expense = db.docs.get('users/u1/expense/g-1');
-    assert.equal(expense.parseSource, 'gemini');
-    assert.equal(expense.vendor, 'ACME STORE X@BANK');
-    assert.equal(expense.vendorRaw, 'ACME STORE (UPI: x@bank)');
+    assert.equal(first.reason, 'ignored');
+    assert.equal(db.docs.has('users/u1/expense/otp-1'), false);
+    assert.deepEqual(db.docs.get('users/u1/private/gmail/processedIds/otp-1'), {
+      mailId: 'otp-1',
+      at: 100,
+      status: 'ignored',
+    });
+    const second = await ingestMessageById({
+      db,
+      uid: 'u1',
+      id: 'otp-1',
+      accessToken: 'at',
+      banks,
+      vendorTags: [],
+      geminiKey: 'k',
+      fetchImpl: async () => {
+        throw new Error('should not fetch');
+      },
+      nowMs: 200,
+    });
+    assert.equal(second.reason, 'processed');
+    assert.equal(geminiCalls, 1);
   });
 
-  it('counts a Gemini 429 as unparsed with no doc', async () => {
+  it('leaves no marker on Gemini 429 so the next run retries', async () => {
     const db = collectionStore();
     const result = await parseAndSaveMessage({
       db,
@@ -786,9 +863,47 @@ describe('parseAndSaveMessage vendor normalisation', () => {
       fetchImpl: async () => ({ok: false, status: 429, json: async () => ({})}),
       nowMs: 100,
     });
-    assert.equal(result.created, undefined);
     assert.equal(result.reason, 'unparsed');
     assert.equal(result.geminiError, '429');
     assert.equal(db.docs.has('users/u1/expense/g-429'), false);
+    assert.equal(db.docs.has('users/u1/private/gmail/processedIds/g-429'), false);
+  });
+
+  it('keeps an unlisted tag and canonicalises a case variant', async () => {
+    const db = collectionStore();
+    const listed = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcUnparsedMessage('g-case'),
+      banks,
+      vendorTags: [],
+      tagList: ['food'],
+      geminiKey: 'k',
+      fetchImpl: async () => geminiJson(geminiExpense({
+        cost: 50,
+        vendor: 'ACME STORE (UPI: x@bank)',
+        type: 'upi',
+        tags: ['FOOD'],
+      })),
+      nowMs: 100,
+    });
+    assert.deepEqual(listed.expense.tags, ['food']);
+    const unlisted = await parseAndSaveMessage({
+      db,
+      uid: 'u1',
+      message: hdfcUnparsedMessage('g-mystery'),
+      banks,
+      vendorTags: [],
+      tagList: ['food'],
+      geminiKey: 'k',
+      fetchImpl: async () => geminiJson(geminiExpense({
+        cost: 50,
+        vendor: 'ACME STORE',
+        type: 'upi',
+        tags: ['mystery'],
+      })),
+      nowMs: 100,
+    });
+    assert.deepEqual(unlisted.expense.tags, ['mystery']);
   });
 });

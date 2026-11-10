@@ -19,15 +19,13 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function emptyIngestStats() {
   return {
-    regex: 0,
     gemini: 0,
     unparsed: 0,
     skippedBank: 0,
     existing: 0,
     tagged: 0,
     untagged: 0,
-    tagTier: {exact: 0, upi: 0, name: 0, masked: 0},
-    ambiguous: 0,
+    ignored: 0,
     geminiErrors: {},
   };
 }
@@ -43,9 +41,6 @@ function recordIngestResult(stats, result) {
   if (!stats || !result) {
     return;
   }
-  if (result.parser === 'regex') {
-    stats.regex += 1;
-  }
   if (result.parser === 'gemini') {
     stats.gemini += 1;
   }
@@ -58,6 +53,9 @@ function recordIngestResult(stats, result) {
   if (result.reason === 'unparsed') {
     stats.unparsed += 1;
   }
+  if (result.reason === 'ignored') {
+    stats.ignored += 1;
+  }
   if (result.reason === 'processed' || (result.created === false && !result.skipped && !result.reason)) {
     stats.existing += 1;
   }
@@ -65,14 +63,8 @@ function recordIngestResult(stats, result) {
     const tags = result.expense && Array.isArray(result.expense.tags) ? result.expense.tags : [];
     if (tags.length > 0) {
       stats.tagged += 1;
-      if (result.tagTier && Object.prototype.hasOwnProperty.call(stats.tagTier, result.tagTier)) {
-        stats.tagTier[result.tagTier] += 1;
-      }
     } else {
       stats.untagged += 1;
-    }
-    if (result.ambiguous) {
-      stats.ambiguous += 1;
     }
   }
 }
@@ -97,6 +89,10 @@ function emailParseBanksPath(uid) {
   return `users/${uid}/config/emailParseBanks`;
 }
 
+function tagsConfigPath(uid) {
+  return `users/${uid}/config/tags`;
+}
+
 function dedupeRulesPath(uid) {
   return `users/${uid}/config/dedupeRules`;
 }
@@ -107,6 +103,7 @@ function ingestDocPaths(uid, messageId) {
     processedIdPath(uid, messageId),
     gmailPrivatePath(uid),
     emailParseBanksPath(uid),
+    tagsConfigPath(uid),
     dedupeRulesPath(uid),
   ];
 }
@@ -154,32 +151,55 @@ async function loadVendorTags(db, uid) {
   return tags;
 }
 
-async function saveParsedExpense(db, uid, message, parsed, vendorTags, nowMs, extras = {}) {
+async function loadUserTagList(db, uid) {
+  const snap = await db.doc(tagsConfigPath(uid)).get();
+  if (!snap.exists) {
+    return [];
+  }
+  const list = snap.data() && snap.data().tagList;
+  return Array.isArray(list) ? list.filter((item) => typeof item === 'string') : [];
+}
+
+async function writeIgnoredMarker(db, uid, messageId, nowMs) {
+  try {
+    await processedIdRef(db, uid, messageId).create({mailId: messageId, at: nowMs, status: 'ignored'});
+  } catch (error) {
+    if (isAlreadyExists(error)) {
+      return {created: false, skipped: true, reason: 'processed', parser: null};
+    }
+    throw error;
+  }
+  return {created: false, skipped: true, reason: 'ignored', parser: 'gemini'};
+}
+
+async function saveParsedExpense(db, uid, message, parsed, tagList, nowMs, extras = {}) {
   const parse = loadParse();
   const messageId = message.id;
   const vendor = parse.canonicalizeVendor(parsed.vendor);
-  const match = parse.resolveVendorTagTiered(vendor, vendorTags);
-  const tag = match && match.tag ? match.tag : undefined;
-  const tagged = parse.withTags({}, parse.normalizeTags(tag, []).tags);
-  // Extra tags and description are added by the external local enrichment process; see docs/DATA_MODEL.md.
+  const rawTags = Array.isArray(parsed.tags) ? parsed.tags : [];
+  const tagged = parse.normalizeTags(rawTags[0], rawTags.slice(1), {tagList: tagList || []});
   const expense = {
     cost: parsed.cost,
     costType: parsed.costType,
     vendor,
     tags: tagged.tags,
-    tag: tagged.tag,
+    tag: tagged.tags[0] || null,
     type: parsed.type,
     date: parse.mailDateFromMessage(message, nowMs),
     modifiedDate: nowMs,
     mailId: messageId,
     operation: 'add',
     user: parse.extractUsername(parse.getMailSenderReceiver(message).receiverEmail),
+    parseSource: 'gemini',
   };
   if (String(parsed.vendor) !== vendor) {
     expense.vendorRaw = String(parsed.vendor);
   }
-  if (extras.parseSource) {
-    expense.parseSource = extras.parseSource;
+  if (tagged.tags.length > 0) {
+    expense.tagSource = extras.tagSource || 'gemini';
+  }
+  if (typeof parsed.confidence === 'number' && !isNaN(parsed.confidence)) {
+    expense.geminiConfidence = parsed.confidence;
   }
   const batch = db.batch();
   batch.create(processedIdRef(db, uid, messageId), {mailId: messageId, at: nowMs});
@@ -188,16 +208,14 @@ async function saveParsedExpense(db, uid, message, parsed, vendorTags, nowMs, ex
     await batch.commit();
   } catch (error) {
     if (isAlreadyExists(error)) {
-      return {created: false, parser: extras.parseSource || null};
+      return {created: false, parser: 'gemini'};
     }
     throw error;
   }
   return {
     created: true,
     expense: {id: messageId, ...expense},
-    parser: extras.parseSource || null,
-    tagTier: match && match.tag ? match.tier : null,
-    ambiguous: Boolean(match && match.ambiguous),
+    parser: 'gemini',
   };
 }
 
@@ -274,7 +292,9 @@ function metadataHaystack(message) {
   return `${subject}\n${snippet}`;
 }
 
-async function parseAndSaveMessage({db, uid, message, banks, vendorTags, geminiKey, fetchImpl, nowMs}) {
+async function parseAndSaveMessage({
+  db, uid, message, banks, vendorTags, tagList, geminiKey, fetchImpl, nowMs,
+}) {
   const parse = loadParse();
   const subject = parse.getMailSubject(message);
   const text = parse.messagePlainText(message);
@@ -282,31 +302,40 @@ async function parseAndSaveMessage({db, uid, message, banks, vendorTags, geminiK
   if (!parse.findEmailParseBankMatch(haystack, banks)) {
     return {skipped: true, reason: 'bank', parser: null};
   }
-  let parsed = parse.parseExpenseWithRegex(haystack);
-  let parser = parsed ? 'regex' : null;
-  let geminiError = null;
-  if (!parsed && !geminiKey) {
+  if (!geminiKey) {
     return {skipped: true, reason: 'unparsed', parser: null, geminiError: 'noKey'};
   }
-  if (!parsed) {
-    const onStatus = (status) => {
-      geminiError = status;
-    };
-    parsed = await parse.parseExpenseWithGemini(text, subject, geminiKey, fetchImpl, onStatus);
-    if (parsed) {
-      parser = 'gemini';
-      geminiError = null;
-    }
+  let geminiError = null;
+  const onStatus = (status) => {
+    geminiError = status;
+  };
+  const vendorHints = parse.selectVendorHints(haystack, vendorTags);
+  let parsed;
+  try {
+    parsed = await parse.parseExpenseWithGemini(
+      text,
+      subject,
+      geminiKey,
+      fetchImpl,
+      onStatus,
+      {tagList: tagList || [], vendorHints},
+    );
+  } catch {
+    geminiError = geminiError || 'network';
+    return {skipped: true, reason: 'unparsed', parser: null, geminiError};
   }
   if (!parsed) {
     return {skipped: true, reason: 'unparsed', parser: null, geminiError};
   }
-  const saved = await saveParsedExpense(db, uid, message, parsed, vendorTags, nowMs, {parseSource: parser});
-  return {...saved, parser, geminiError};
+  if (parsed.ignored) {
+    return writeIgnoredMarker(db, uid, message.id, nowMs);
+  }
+  const saved = await saveParsedExpense(db, uid, message, parsed, tagList || [], nowMs);
+  return {...saved, geminiError: null};
 }
 
 async function ingestMessageById({
-  db, uid, id, accessToken, banks, vendorTags, geminiKey, fetchImpl, nowMs,
+  db, uid, id, accessToken, banks, vendorTags, tagList, geminiKey, fetchImpl, nowMs,
 }) {
   const marker = await processedIdRef(db, uid, id).get();
   if (marker.exists) {
@@ -336,6 +365,7 @@ async function ingestMessageById({
     message: full.payload,
     banks,
     vendorTags,
+    tagList,
     geminiKey,
     fetchImpl,
     nowMs,
@@ -395,6 +425,7 @@ async function runBackfillPage({
   accessToken,
   banks,
   vendorTags,
+  tagList,
   geminiKey,
   fetchImpl,
   nowMs,
@@ -426,6 +457,7 @@ async function runBackfillPage({
       accessToken,
       banks,
       vendorTags,
+      tagList,
       geminiKey,
       fetchImpl,
       nowMs,
@@ -460,6 +492,7 @@ async function processConnectedUser({
   }
   const banks = await loadUserBanks(db, uid);
   const vendorTags = await loadVendorTags(db, uid);
+  const tagList = await loadUserTagList(db, uid);
   const startedHistoryId = cursor.historyId;
   let backfill = {ran: false, created: 0, processed: 0};
   let messageIds = [];
@@ -475,6 +508,7 @@ async function processConnectedUser({
       accessToken,
       banks,
       vendorTags,
+      tagList,
       geminiKey,
       fetchImpl,
       nowMs,
@@ -516,6 +550,7 @@ async function processConnectedUser({
         accessToken,
         banks,
         vendorTags,
+        tagList,
         geminiKey,
         fetchImpl,
         nowMs,
@@ -550,6 +585,7 @@ async function processConnectedUser({
 module.exports = {
   processConnectedUser,
   parseAndSaveMessage,
+  ingestMessageById,
   saveParsedExpense,
   applyDedupe,
   runBackfillPage,

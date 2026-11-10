@@ -157,6 +157,24 @@ function gmailFetch(history) {
     if (href.includes('/token')) {
       return {ok: true, status: 200, json: async () => ({access_token: 'at'})};
     }
+    if (href.includes('generativelanguage.googleapis.com')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {parts: [{text: JSON.stringify({
+              isTransaction: true,
+              cost: 1234.5,
+              costType: 'debit',
+              vendor: 'AMAZON',
+              type: 'credit-card',
+              tags: [],
+            })}]},
+          }],
+        }),
+      };
+    }
     if (href.includes('/history')) {
       return history;
     }
@@ -231,6 +249,7 @@ describe('handleGmailPush', () => {
     try {
       first = await handleGmailPush({
         ...base,
+        geminiKey: 'k',
         db,
         fetchImpl: gmailFetch(added),
         message: pushData({emailAddress: 'owner@example.com', historyId: '6'}),
@@ -246,13 +265,15 @@ describe('handleGmailPush', () => {
         return null;
       }
     }).find((row) => row && row.event === 'gmail_push');
-    assert.equal(pushLog.regex, 1);
+    assert.equal(pushLog.gemini, 1);
     assert.equal(pushLog.tagged, 0);
     assert.equal(pushLog.untagged, 1);
+    assert.equal(pushLog.regex, undefined);
     assert.equal(pushLog.geminiErrors && typeof pushLog.geminiErrors, 'object');
     assert.ok(db.docs.has('users/u1/private/gmail/processedIds/msg-1'));
     const summary = await runHourlySweep({
       ...base,
+      geminiKey: 'k',
       db,
       fetchImpl: gmailFetch(added),
       nowMs: 60,

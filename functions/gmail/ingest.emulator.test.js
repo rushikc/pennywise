@@ -37,7 +37,7 @@ describeEmulator('saveParsedExpense firestore emulator', () => {
     assert.equal(expense.exists, true);
   });
 
-  it('normalises a masked UPI vendor and tags it from a vendorTag name', async () => {
+  it('normalises a masked UPI vendor and stores Gemini tags', async () => {
     const {parseAndSaveMessage} = require('./ingest');
     const uid = `emu-upi-${Date.now()}`;
     const message = {
@@ -64,10 +64,25 @@ describeEmulator('saveParsedExpense firestore emulator', () => {
       message,
       banks: [{displayName: 'HDFC', matchStrings: ['HDFC Bank']}],
       vendorTags: [{vendor: 'JOHN DOE JOHNDOE12@okaxis', tag: 'food'}],
-      geminiKey: '',
-      fetchImpl: async () => {
-        throw new Error('gemini should not run');
-      },
+      tagList: ['food'],
+      geminiKey: 'k',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {parts: [{text: JSON.stringify({
+              isTransaction: true,
+              cost: 250,
+              costType: 'debit',
+              vendor: '(JOHN DOE) ****1234@ybl',
+              type: 'upi',
+              tags: ['food'],
+              confidence: 0.9,
+            })}]},
+          }],
+        }),
+      }),
       nowMs: 100,
     });
     assert.equal(result.created, true);
@@ -75,7 +90,8 @@ describeEmulator('saveParsedExpense firestore emulator', () => {
     const data = expense.data();
     assert.equal(data.vendor, 'JOHN DOE ****1234@YBL');
     assert.equal(data.vendorRaw, '(JOHN DOE) ****1234@ybl');
-    assert.equal(data.parseSource, 'regex');
+    assert.equal(data.parseSource, 'gemini');
+    assert.equal(data.tagSource, 'gemini');
     assert.deepEqual(data.tags, ['food']);
   });
 });
