@@ -83,12 +83,23 @@ test.describe('insights', () => {
     expect(books).toContain('Untagged');
   });
 
+  const openFilter = async (page: Page) => {
+    await page.getByTestId('insights-filter-trigger').click();
+    await expect(page.getByTestId('insights-filter-popup')).toBeVisible();
+  };
+
+  const applyFilter = async (page: Page) => {
+    await page.getByRole('button', {name: 'Apply'}).click();
+    await expect(page.getByTestId('insights-filter-popup')).toHaveCount(0);
+  };
+
   test('tag groups merge case variants and mark tags missing from the list', async ({app: page, isDesktop}) => {
     test.skip(isDesktop, 'The group chooser panel is the mobile layout.');
     await page.goto('/stats');
-    await page.getByText('Group: Days').click();
-    await page.locator('.section-title', {hasText: 'Group by'}).locator('..').getByText('Tags', {exact: true}).click();
-    await expect(page.getByText('Group: Tags')).toBeVisible();
+    await openFilter(page);
+    await page.getByRole('tab', {name: /group by/i}).click();
+    await page.getByText('Tags', {exact: true}).click();
+    await applyFilter(page);
     await page.getByRole('button', {name: 'Choose groups'}).click();
 
     const chips = page.locator('[data-testid^="insights-chip-"]');
@@ -137,5 +148,59 @@ test.describe('insights', () => {
     await expect(page.getByTestId('insights-spending')).toContainText(withoutLoanOnly);
     await expect(page.getByTestId('excluded-expenses')).toContainText('HOME LOAN EMI');
     await expect(page.getByTestId('excluded-expenses')).not.toContainText('YASH TRANSFER');
+  });
+
+  test('keeps stats unchanged when the filter popup is cancelled', async ({app: page}) => {
+    await page.goto('/stats');
+    const before = (await page.getByTestId('insights-spending').innerText()).replace(/\s+/g, '');
+    await openFilter(page);
+    await page.getByRole('tab', {name: /statistic/i}).click();
+    await page.getByText('Average', {exact: true}).click();
+    await page.getByRole('button', {name: 'Cancel'}).click();
+    await expect(page.getByTestId('insights-filter-popup')).toHaveCount(0);
+    await expect(page.getByTestId('insights-filter-trigger')).toContainText('Median');
+    await expect.poll(async () => (await page.getByTestId('insights-spending').innerText()).replace(/\s+/g, '')).toBe(before);
+  });
+
+  test('applies non-contiguous months across years from the year list', async ({app: page}) => {
+    const inMonth = (year: number, month: number) => seedExpenses.filter((row) => {
+      const [y, m] = istDay(row.date).split('-').map(Number);
+      return y === year && m === month;
+    });
+    const selected = [...inMonth(2026, 3), ...inMonth(2026, 5), ...inMonth(2025, 12)]
+      .filter((row) => !matchesExcluded(row, EXCLUDED));
+    const expected = rupees(sumCost(selected));
+
+    await page.goto('/stats');
+    await openFilter(page);
+    await page.getByRole('tab', {name: /^months/i}).click();
+    await page.getByRole('button', {name: 'Mar'}).click();
+    await page.getByRole('button', {name: 'May'}).click();
+    await page.locator('.insights-filter-year-header').click();
+    await page.getByRole('button', {name: '2025'}).click();
+    await page.getByRole('button', {name: 'Dec'}).click();
+    await applyFilter(page);
+    await expect(page.getByTestId('insights-filter-trigger')).toContainText('Dec 2025, Mar 2026, May 2026');
+    await expect(page.getByTestId('insights-spending')).toContainText(expected);
+  });
+
+  test('picking a period clears selected months', async ({app: page}) => {
+    await page.goto('/stats');
+    await openFilter(page);
+    await page.getByRole('tab', {name: /^months/i}).click();
+    await page.getByRole('button', {name: 'Mar'}).click();
+    await page.getByRole('tab', {name: /^period/i}).click();
+    await page.getByText('7 Days', {exact: true}).click();
+    await applyFilter(page);
+    await expect(page.getByTestId('insights-filter-trigger')).toContainText('7 Days');
+    await expect(page.getByTestId('insights-filter-trigger')).not.toContainText('Mar');
+  });
+
+  test('opens a bottom sheet on mobile', async ({app: page, isDesktop}) => {
+    test.skip(isDesktop, 'mobile only');
+    await page.goto('/stats');
+    await openFilter(page);
+    await expect(page.locator('.insights-filter-drawer')).toBeVisible();
+    await expect(page.getByTestId('insights-filter-popup')).toHaveClass(/insights-filter-popup--phone/);
   });
 });

@@ -88,6 +88,7 @@ const anchors = [
   expense({id: 'anchor-movie', vendor: 'MOVIE MAX', cost: 540, date: NOW - 5 * DAY, tags: ['Movies']}),
   expense({id: 'anchor-loan', vendor: 'HOME LOAN EMI', cost: 15000, date: NOW - 1 * DAY, tags: ['loan']}),
   expense({id: 'anchor-yash', vendor: 'YASH TRANSFER', cost: 500, date: NOW - 2 * DAY, tags: ['yash']}),
+  expense({id: 'anchor-prev-year', vendor: 'YEAR END CAFE', cost: 275, date: Date.UTC(2025, 11, 20, 6, 30, 0), tags: ['food']}),
   expense({id: 'anchor-refund', vendor: 'FRESH BASKET', cost: 230, date: NOW - 4 * DAY - 6 * HOUR,
     tags: ['groceries'], costType: 'credit'}),
   // Duplicate pair 1 (inside the window): candidate points at the keeper.
