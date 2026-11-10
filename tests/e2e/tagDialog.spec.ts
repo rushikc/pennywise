@@ -34,7 +34,7 @@ test.describe('tag dialog', () => {
     await expect(row).toContainText('shopping');
     // Phones collapse extras into a "+N" counter.
     await expect(row).toContainText(isDesktop ? 'gift-wrap' : '+1');
-    await expect(row.getByLabel('Expense note').first()).toBeVisible();
+    await expect(row.locator('.expense-description')).toBeVisible();
   });
 
   test('untagging an expense with extras asks first', async ({app: page, user}) => {

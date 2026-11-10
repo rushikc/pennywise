@@ -8,7 +8,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 |---|---|---|
 | `tags` | `string[]` | Source of truth. `[]` means untagged. Never `null`. Max 8 entries. |
 | `tag` | `string \| null` (deprecated) | Mirror of `tags[0] ?? null`. Always write it until a later release removes it. Old clients still call `expense.tag.toLowerCase()`. |
-| `description` | `string` optional | Trimmed, max 280 characters. **Omit the field** when empty; never store `""`. |
+| `description` | `string` optional | User-entered only (Add/Edit UI and pennywiseApi). Trimmed, max 280 characters. **Omit the field** when empty; never store `""`. Gemini never produces or writes this field. |
 | `enrichedAt` | `number` optional | Epoch ms set by the external local enrichment process. The app only displays and preserves it. |
 | `vendorRaw` | `string` optional | Original parser vendor when it differs from the stored canonical `vendor`. Never overwritten once set. |
 | `parseSource` | `'gemini'` optional | Gmail ingest only; omitted on manual and imported rows. |
@@ -67,7 +67,7 @@ Gmail ingest does not apply vendor–tag tiers. It passes similar `vendorTag` ro
 3. **name** — name parts are equal, or the vendorTag key is that bare name.
 4. **masked** — masked last-4 plus handle matches exactly one vendorTag VPA that ends in those digits with the same handle.
 
-Gemini is never used for tagging. Extra tags and descriptions stay with the external local enrichment process.
+Gemini is never used for tagging. Extra tags may still come from the external local enrichment process via pennywiseApi. Description is user-entered only (UI + pennywiseApi), never from Gemini.
 
 Stored vendors are normalised (brackets and `UPI:` labels stripped, name then id, uppercase, max 100 characters). See [`functions/src/parse/vendorKey.ts`](../functions/src/parse/vendorKey.ts).
 
@@ -81,7 +81,7 @@ Grouping, dashboard tag totals, Insights, and budgets use the **primary** tag vi
 
 ## Local enrichment process (external)
 
-A separate local worker (not in this repo) may add extras and descriptions. The sanctioned write path is the token-protected [`pennywiseApi`](API.md) Cloud Function (Admin SDK). Direct client writes are still owner-only via rules.
+A separate local worker (not in this repo) may add extras (and may PATCH `description` only as a user-entered field via the API). The sanctioned write path is the token-protected [`pennywiseApi`](API.md) Cloud Function (Admin SDK). Direct client writes are still owner-only via rules.
 
 - Write path: `users/{uid}/expense/{id}` using `update()` only. Never `set()` a whole doc. Never `create()`. Never delete.
 - May add or replace `tags[1..]` and `description`.
@@ -93,7 +93,7 @@ A separate local worker (not in this repo) may add extras and descriptions. The 
 - Uses `normalizeTags` semantics; [`shared/tagCases.json`](../shared/tagCases.json) is the executable spec.
 - Idempotency and rate-limit docs live at `users/{uid}/private/api/*` (clients cannot read or write `private/**`).
 
-Gmail ingest may write 0–3 tags from Gemini (primary first) plus the `tag` mirror. It does not write `description`. Further extras and descriptions still come from the local enricher. Non-transaction mail is recorded only as `users/{uid}/private/gmail/processedIds/{mailId}` with `{mailId, at, status: 'ignored'}`.
+Gmail ingest may write 0–3 tags from Gemini (primary first) plus the `tag` mirror. Gemini never writes `description`; ingest does not create or overwrite that field. Non-transaction mail is recorded only as `users/{uid}/private/gmail/processedIds/{mailId}` with `{mailId, at, status: 'ignored'}`.
 
 ## Vendor maintenance scripts
 

@@ -786,6 +786,9 @@ const ExpenseItem: FC<{
         <Row className="expense-row-header">
           <Col className="vendor-name-col">
             <span className="vendor-name" data-testid="vendor-name">{formatVendorName(expense.vendor)[0]}</span>
+            {expense.description?.trim() ? (
+              <span className="expense-description">{expense.description.trim()}</span>
+            ) : null}
           </Col>
           <Col xs="auto" className="expense-cost-col">
             <span className="expense-type">

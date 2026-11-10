@@ -114,6 +114,11 @@ describe('normalizeGeminiExpense', () => {
     assert.deepEqual(stripped.paymentSource, {kind: 'credit_card', last4: '5667'});
     assert.equal('bank' in (stripped.paymentSource || {}), false);
     assert.equal('upiHandle' in (stripped.paymentSource || {}), false);
+    const withNote = normalizeGeminiExpense({
+      ...valid,
+      description: 'Gemini should not write this',
+    });
+    assert.equal('description' in withNote, false);
     assert.equal(isValidExpenseGeminiShape({
       ...valid,
       paymentSource: {kind: 'credit_card', last4: '12345'},

@@ -59,18 +59,15 @@ const firstVendorAfterCostSort = (rows: SeedExpense[]): string => {
 };
 
 test.describe('home list', () => {
-  test('shows the primary chip, subtle extras and the description marker', async ({app: page, isDesktop}) => {
+  test('shows the primary chip, subtle extras and a truncated description', async ({app: page, isDesktop}) => {
     const cafe = rowFor(page, 'city cafe');
     await expect(cafe).toContainText('food');
+    await expect(cafe.locator('.expense-description')).toContainText('Team lunch with the design crew');
     if (isDesktop) {
       await expect(cafe.locator('.expense-extra-chip')).toHaveCount(2);
       await expect(cafe.locator('.expense-extra-more')).toHaveText('+1');
-      await cafe.locator('.expense-note-icon').hover();
-      await expect(page.getByRole('tooltip')).toContainText('Team lunch with the design crew');
     } else {
       await expect(cafe).toContainText('+3');
-      await cafe.getByRole('button', {name: 'Expense note'}).click();
-      await expect(cafe.locator('.expense-note-text')).toContainText('Team lunch with the design crew');
     }
   });
 

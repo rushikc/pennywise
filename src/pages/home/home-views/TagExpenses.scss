@@ -33,6 +33,39 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   text-transform: capitalize;
 }
 
+.tag-expense-description-wrap {
+  margin: var(--space-xs) auto 0;
+  max-width: 36rem;
+}
+
+.tag-expense-description {
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-tight);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tag-expense-description.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.tag-expense-description-more {
+  margin-top: var(--space-xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-blue);
+  font-size: var(--font-size-caption);
+  cursor: pointer;
+}
+
 .tag-expense-vendor-upi {
   font-weight: var(--font-weight-semibold) !important;
   font-size: var(--font-size-title) !important;

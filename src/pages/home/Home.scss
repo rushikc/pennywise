@@ -235,11 +235,26 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 .vendor-name-col {
   flex: 1;
   min-width: 0; /* Allows flex item to shrink below its content size */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
 
   .vendor-name {
     max-width: 100%; /* Use full available width */
     width: 100%;
   }
+}
+
+.expense-description {
+  display: block;
+  max-width: 100%;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .expense-cost-col {

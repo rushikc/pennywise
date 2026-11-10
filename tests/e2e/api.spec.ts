@@ -65,7 +65,7 @@ test.describe('pennywise api', () => {
     const row = rowFor(page, 'book nook');
     await expect(row).toContainText('food');
     await expect(row.locator('.expense-extra-chip', {hasText: 'api extra'})).toBeVisible();
-    await expect(row.getByLabel('Expense note').first()).toBeVisible();
+    await expect(row.locator('.expense-description')).toBeVisible();
   });
 
   test('app note save keeps extras written by the api', async ({page, request}) => {

@@ -306,5 +306,41 @@ describe('TagExpenses', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     online.mockRestore();
   });
+
+  it('shows the stored description under the vendor', async () => {
+    const store = configureStore({reducer: {expense: expenseReducer}});
+    store.dispatch(expenseSlice.actions.setTagList(['food']));
+    store.dispatch(expenseSlice.actions.setTagExpense(makeExpense({
+      vendor: 'SHOP',
+      description: 'Team lunch with the design crew',
+    })));
+    render(
+      <Provider store={store}>
+        <TagExpenses/>
+      </Provider>,
+    );
+    expect(await screen.findByTestId('expense-description')).toHaveTextContent('Team lunch with the design crew');
+  });
+
+  it('clears the description field instead of writing an empty string', async () => {
+    const store = configureStore({reducer: {expense: expenseReducer}});
+    store.dispatch(expenseSlice.actions.setTagList(['food']));
+    store.dispatch(expenseSlice.actions.setTagExpense(makeExpense({
+      vendor: 'SHOP',
+      tags: ['food'],
+      description: 'keep me',
+    })));
+    render(
+      <Provider store={store}>
+        <TagExpenses/>
+      </Provider>,
+    );
+    const note = await screen.findByLabelText(/note/i);
+    await userEvent.clear(note);
+    await userEvent.click(screen.getByRole('button', {name: /save/i}));
+    expect(ExpenseAPI.updateExpense).toHaveBeenCalled();
+    const edit = jest.mocked(ExpenseAPI.updateExpense).mock.calls[0][1];
+    expect(edit.description).toBeNull();
+  });
 });
 

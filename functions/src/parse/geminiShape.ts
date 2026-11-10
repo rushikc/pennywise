@@ -108,7 +108,7 @@ export function normalizeGeminiExpense(o: Record<string, unknown>): GeminiExpens
   if (paymentSource) {
     expense.paymentSource = paymentSource;
   }
-  return expense;
+  return expense; // description is never copied from Gemini
 }
 
 export function validateGeminiResponse(geminiBody: unknown): GeminiParseResult | null {

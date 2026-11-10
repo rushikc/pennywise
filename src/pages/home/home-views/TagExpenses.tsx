@@ -52,6 +52,7 @@ const TagExpenses: FC = (): ReactElement => {
   const [openedExtras, setOpenedExtras] = useState<string[]>([]);
   const [openedNote, setOpenedNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const isDesktop = useIsDesktop();
 
   const {vendorTagList, expense, isTagModal, tagList, legacyTagList, expenseList, paymentSources} =
@@ -72,6 +73,7 @@ const TagExpenses: FC = (): ReactElement => {
     setDescription(expense.description || '');
     setOpenedNote(noteAtOpen);
     setNoteOpen(Boolean(noteAtOpen));
+    setDescriptionExpanded(false);
     setPaidFrom(expense.paymentSource);
     setAutoTag(false);
     setPrimaryError('');
@@ -208,6 +210,26 @@ const TagExpenses: FC = (): ReactElement => {
             <Typography variant="subtitle1" className="tag-expense-vendor">
               {vendorNames[0]}
             </Typography>
+            {normalizeDescription(expense.description) && (
+              <div className="tag-expense-description-wrap">
+                <Typography
+                  variant="body2"
+                  className={`tag-expense-description${descriptionExpanded ? ' is-expanded' : ''}`}
+                  data-testid="expense-description"
+                >
+                  {normalizeDescription(expense.description)}
+                </Typography>
+                {(expense.description || '').trim().length > 120 && (
+                  <button
+                    type="button"
+                    className="tag-expense-description-more"
+                    onClick={() => setDescriptionExpanded((open) => !open)}
+                  >
+                    {descriptionExpanded ? 'less' : 'more'}
+                  </button>
+                )}
+              </div>
+            )}
             {
               vendorNames[1] &&
               <div className="d-flex justify-content-center">

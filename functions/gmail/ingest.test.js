@@ -233,6 +233,44 @@ describe('saveParsedExpense', () => {
     assert.equal(db.docs.get('users/u1/expense/msg-1').tag, null);
   });
 
+  it('never writes description from Gemini and does not overwrite an existing note', async () => {
+    const db = collectionStore();
+    const created = await saveParsedExpense(
+      db,
+      'u1',
+      {id: 'msg-note', internalDate: '10'},
+      {
+        cost: 12,
+        costType: 'debit',
+        vendor: 'Shop',
+        type: 'upi',
+        description: 'from gemini',
+      },
+      [],
+      100,
+    );
+    assert.equal(created.created, true);
+    assert.equal(created.expense.description, undefined);
+    db.docs.set('users/u1/expense/msg-keep', {description: 'keep me', vendor: 'Shop'});
+    db.docs.set('users/u1/private/gmail/processedIds/msg-keep', {mailId: 'msg-keep'});
+    const again = await saveParsedExpense(
+      db,
+      'u1',
+      {id: 'msg-keep', internalDate: '10'},
+      {
+        cost: 12,
+        costType: 'debit',
+        vendor: 'Other',
+        type: 'upi',
+        description: 'overwrite',
+      },
+      [],
+      200,
+    );
+    assert.equal(again.created, false);
+    assert.equal(db.docs.get('users/u1/expense/msg-keep').description, 'keep me');
+  });
+
   it('writes tags array and the tag mirror from parsed tags', async () => {
     const db = collectionStore();
     const created = await saveParsedExpense(
