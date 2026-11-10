@@ -269,7 +269,7 @@ The React application is divided into several key sections, each serving a speci
 *   **Home**: This is the main dashboard where you can see a list of your recent transactions. You can add new expenses manually, edit existing ones, set a primary tag plus optional extra tags and a rare note, search (including extras and notes), and apply filters. Grouping and the tag split use the **primary** tag. Long-press to select expenses, then merge or delete them. On desktop, a "This month" panel shows spent and received totals, top vendors, tag split, and budget alerts; on phones, a stats header sits above the list.
 
 
-*   **Insights**: This page offers a visual breakdown of your spending. It shows spending, daily, and monthly figures (average or median), charts grouped by days, vendor, tags, or cost, and a top-vendors table. You can download the reports in xlsx & csv format.
+*   **Insights**: This page offers a visual breakdown of your spending. One filter popup sets Period (presets or specific months), Group by, Statistic, and Paid from. It shows spending, daily, and monthly figures (average or median), charts grouped by days, vendor, tags, or cost, a by-payment-source card, and a top-vendors table. You can download the reports in xlsx & csv format.
 
 
 *   **Budget**: This section is for managing your financial goals. You can set monthly budgets for different expense categories and track your progress to see how your spending aligns with your budget.
