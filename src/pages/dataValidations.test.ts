@@ -78,6 +78,15 @@ describe('groupExpenses', () => {
     ], 'vendor');
     expect(grouped.a.totalAmount).toBe(-60);
   });
+
+  it('still groups loan and yash expenses', () => {
+    const grouped = groupExpenses([
+      makeExpense({id: 'loan', tags: ['loan']}),
+      makeExpense({id: 'yash', tags: ['yash']}),
+    ], 'tags');
+    expect(grouped.loan.expenses).toHaveLength(1);
+    expect(grouped.yash.expenses).toHaveLength(1);
+  });
 });
 
 describe('filterExpensesByDate', () => {

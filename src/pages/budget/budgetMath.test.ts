@@ -59,4 +59,13 @@ describe('calculateBudgetProgress', () => {
     expect(progress.remaining).toBe(0);
     expect(progress.percentage).toBe(150);
   });
+
+  it('counts loan and yash toward an All budget', () => {
+    const [progress] = calculateBudgetProgress([
+      makeExpense({id: 'loan', cost: 15000, costType: 'debit', tags: ['loan']}),
+      makeExpense({id: 'yash', cost: 500, costType: 'debit', tags: ['yash']}),
+      makeExpense({id: 'food', cost: 80, costType: 'debit', tags: ['food']}),
+    ], [{...foodBudget(), tagList: ['All']}]);
+    expect(progress.spent).toBe(15580);
+  });
 });

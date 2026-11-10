@@ -4,8 +4,10 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import type {Page} from '@playwright/test';
-import {expect, patchExpense, test} from './fixtures';
+import {expect, patchExpense, rowFor, test} from './fixtures';
+import {E2E_NOW} from '../fixtures/constants';
 
 const spentFor = async (page: Page, name: string): Promise<number> => {
   const card = page.locator('.budget-card').filter({has: page.locator('.budget-name', {hasText: name})});
@@ -28,6 +30,36 @@ test.describe('budget', () => {
     expect(await spentFor(page, 'Travel')).toBe(travel);
   });
 });
+
+type SeedExpense = {
+  vendor: string;
+  cost: number;
+  date: number;
+  tags?: string[];
+};
+
+const seedExpenses: SeedExpense[] = JSON.parse(
+  readFileSync('tests/fixtures/seed/expenses.json', 'utf8'),
+);
+
+const istDay = (ms: number): string => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).format(ms);
+
+const inRange = (days: number): SeedExpense[] => {
+  const startMs = E2E_NOW - days * 24 * 60 * 60 * 1000;
+  const startDay = istDay(startMs);
+  return seedExpenses.filter((row) => istDay(row.date) === startDay || row.date > startMs);
+};
+
+const EXCLUDED = ['loan', 'credit card repayment', 'yash'];
+const matchesExcluded = (row: SeedExpense, names: string[]): boolean =>
+  (row.tags || []).some((tag) => names.includes(tag.toLowerCase()));
+const rupees = (amount: number): string => `₹${Math.round(amount).toLocaleString('en-IN')}`;
+const sumCost = (rows: SeedExpense[]): number => rows.reduce((sum, row) => sum + Number(row.cost), 0);
 
 test.describe('insights', () => {
   test('exports CSV with primary, extra tags and description columns', async ({app: page}) => {
@@ -74,5 +106,36 @@ test.describe('insights', () => {
     await expect(pets).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
     await pets.click();
     await expect(pets).toHaveAttribute('aria-pressed', String(before));
+  });
+
+  test('excludes configured tags from Stats only', async ({app: page}) => {
+    const thirtyDay = inRange(30);
+    const withoutExcluded = rupees(sumCost(thirtyDay.filter((row) => !matchesExcluded(row, EXCLUDED))));
+    const withoutLoanOnly = rupees(sumCost(thirtyDay.filter((row) => !matchesExcluded(row, ['loan', 'credit card repayment']))));
+
+    await page.goto('/home');
+    await expect(rowFor(page, 'home loan emi')).toBeVisible();
+    await expect(rowFor(page, 'home loan emi')).toContainText('15000');
+    await expect(rowFor(page, 'yash transfer')).toBeVisible();
+    await expect(rowFor(page, 'yash transfer')).toContainText('500');
+
+    await page.goto('/stats');
+    await expect(page.getByTestId('insights-spending')).toContainText(withoutExcluded);
+    const excluded = page.getByTestId('excluded-expenses');
+    await expect(excluded).toBeVisible();
+    await expect(excluded).toContainText('Not counted in the stats above.');
+    await expect(excluded).toContainText('HOME LOAN EMI');
+    await expect(excluded).toContainText('YASH TRANSFER');
+
+    await page.goto('/setting-tags');
+    const yashSwitch = page.getByRole('checkbox', {name: /exclude yash from stats/i});
+    await expect(yashSwitch).toBeChecked();
+    await yashSwitch.click();
+    await expect(yashSwitch).not.toBeChecked();
+
+    await page.goto('/stats');
+    await expect(page.getByTestId('insights-spending')).toContainText(withoutLoanOnly);
+    await expect(page.getByTestId('excluded-expenses')).toContainText('HOME LOAN EMI');
+    await expect(page.getByTestId('excluded-expenses')).not.toContainText('YASH TRANSFER');
   });
 });

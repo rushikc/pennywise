@@ -44,10 +44,12 @@ import {
 } from './insightsMath';
 import type {VendorRow} from './insightsMath';
 import {vendorTableBodyHeight, vendorTableColumns} from './vendorTable';
+import {splitForStats} from '../../domain/exclusion';
+import ExcludedExpenses from './ExcludedExpenses';
 
 const Insights: React.FC = () => {
   const isDesktop = useIsDesktop();
-  const {tagList, legacyTagList} = useSelector(selectExpense);
+  const {tagList, legacyTagList, excludedTags} = useSelector(selectExpense);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<DateRange>('30d');
@@ -81,16 +83,24 @@ const Insights: React.FC = () => {
   }, []);
 
   const filtered = useMemo(() => expensesInRange(expenses, timeRange), [expenses, timeRange]);
-  const spending = sumCost(filtered);
-  const daily = dailyFigure(filtered, timeRange, selectedCalculation);
-  const monthly = monthlyFigure(filtered, timeRange, selectedCalculation);
-  const change = periodChange(expenses, timeRange);
-  const trend = dailyTrend(filtered);
-  const slices = distributionSlices(filtered, selectedGroupBy, {tagList, legacyTagList});
+  const {included, excluded} = useMemo(
+    () => splitForStats(filtered, excludedTags),
+    [filtered, excludedTags],
+  );
+  const includedAllDates = useMemo(
+    () => splitForStats(expenses, excludedTags).included,
+    [expenses, excludedTags],
+  );
+  const spending = sumCost(included);
+  const daily = dailyFigure(included, timeRange, selectedCalculation);
+  const monthly = monthlyFigure(included, timeRange, selectedCalculation);
+  const change = periodChange(includedAllDates, timeRange);
+  const trend = dailyTrend(included);
+  const slices = distributionSlices(included, selectedGroupBy, {tagList, legacyTagList});
   const chartSlices = !isDesktop && selectedItems.length > 0
     ? slices.filter((slice) => selectedItems.includes(slice.name))
     : slices;
-  const vendors = topVendors(filtered);
+  const vendors = topVendors(included);
   const vendorBodyHeight = vendorTableBodyHeight(isDesktop);
   const vendorColumns = vendorTableColumns(isDesktop);
   const figureWord = selectedCalculation === 'average' ? 'average' : 'median';
@@ -152,12 +162,12 @@ const Insights: React.FC = () => {
       setSelectedItems([]);
       return;
     }
-    const items = getAvailableItems(filtered, selectedGroupBy);
+    const items = getAvailableItems(included, selectedGroupBy);
     setAvailableItems(items);
     if (selectedItems.length === 0 && items.length > 0) {
       setSelectedItems(items.slice(0, 5));
     }
-  }, [selectedGroupBy, expenses, timeRange, getAvailableItems, selectedItems.length, filtered]);
+  }, [selectedGroupBy, expenses, timeRange, getAvailableItems, selectedItems.length, included]);
 
   const toggleFilters = () => {
     setShowFilters(!showFilters);
@@ -218,7 +228,7 @@ const Insights: React.FC = () => {
 
       <Row gutter={isDesktop ? desktop.space.lg : [phone.space.lg, phone.space.lg]}>
         <Col span={isDesktop ? 6 : 24}>
-          <Card className="insights-stat-card">
+          <Card className="insights-stat-card" data-testid="insights-spending">
             <Statistic title={isDesktop ? 'Spending' : 'Total spending'} value={formatInr(spending)}/>
           </Card>
         </Col>
@@ -271,13 +281,15 @@ const Insights: React.FC = () => {
       </Card>
 
       <div className="insights-export">
-        <Button icon={<DownloadOutlined/>} onClick={() => exportAsXLSX(filtered, timeRange)}>
+        <Button icon={<DownloadOutlined/>} onClick={() => exportAsXLSX(included, timeRange)}>
           Export XLSX
         </Button>
-        <Button icon={<DownloadOutlined/>} onClick={() => exportAsCSV(filtered, timeRange)}>
+        <Button icon={<DownloadOutlined/>} onClick={() => exportAsCSV(included, timeRange)}>
           Export CSV
         </Button>
       </div>
+
+      <ExcludedExpenses expenses={excluded} excludedTags={excludedTags} isDesktop={isDesktop}/>
 
       {!isDesktop && (
         <>

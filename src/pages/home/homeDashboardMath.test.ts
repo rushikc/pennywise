@@ -134,3 +134,17 @@ describe('budgetAlerts', () => {
     expect(budgetAlerts(progress)).toEqual([]);
   });
 });
+
+describe('excluded tags stay in Home math', () => {
+  const rows = [
+    makeExpense({id: 'loan', cost: 15000, costType: 'debit', tags: ['loan']}),
+    makeExpense({id: 'yash', cost: 500, costType: 'debit', tags: ['yash']}),
+    makeExpense({id: 'food', cost: 80, costType: 'debit', tags: ['food']}),
+  ];
+
+  it('includes loan and yash in summarizeMonth and rangeStats', () => {
+    expect(summarizeMonth(rows).spent).toBe(15580);
+    expect(rangeStats(rows, 7).spent).toBe(15580);
+    expect(rangeStats(rows, 7).count).toBe(3);
+  });
+});

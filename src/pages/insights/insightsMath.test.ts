@@ -4,8 +4,11 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import dayjs from 'dayjs';
+import {makeExpense} from '../../testUtils';
+import {splitForStats} from '../../domain/exclusion';
 import {
   dailyFigure,
+  dailyTrend,
   distributionSlices,
   expensesInRange,
   InsightExpense,
@@ -76,6 +79,27 @@ describe('insightsMath', () => {
       {name: 'food', value: 100},
       {name: 'mystery', value: 40, unlisted: true},
     ]);
+  });
+
+  it('drops excluded tags from every Insights total and breakdown', () => {
+    const nowTs = now.valueOf();
+    const rows = [
+      makeExpense({id: 'keep', cost: 200, date: nowTs, vendor: 'Cafe', tags: ['food']}),
+      makeExpense({id: 'loan', cost: 15000, date: nowTs, vendor: 'Bank', tags: ['loan']}),
+      makeExpense({id: 'yash', cost: 500, date: nowTs, vendor: 'Yash', tags: ['yash']}),
+    ];
+    const {included} = splitForStats(rows, ['loan', 'yash']);
+    expect(sumCost(included)).toBe(200);
+    expect(dailyFigure(included, '30d', 'average', now)).toBeCloseTo(200 / 30, 5);
+    expect(monthlyFigure(included, '30d', 'average', now)).toBe(200);
+    expect(topVendors(included).map((row) => row.vendor)).toEqual(['Cafe']);
+    expect(distributionSlices(included, 'tags', {tagList: ['food']}).map((slice) => slice.name)).toEqual(['food']);
+    expect(dailyTrend(included)).toEqual([{date: '11 Oct', total: 200}]);
+    const change = periodChange(splitForStats([
+      ...rows,
+      makeExpense({id: 'old', cost: 400, date: dayjs('2026-09-05').valueOf(), tags: ['food']}),
+    ], ['loan', 'yash']).included, '30d', now);
+    expect(change.percent).toBeCloseTo(-50, 5);
   });
 
   it('returns zeros and no vendors for an empty list', () => {

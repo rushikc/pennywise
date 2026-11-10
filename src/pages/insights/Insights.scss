@@ -107,6 +107,84 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     gap: var(--space-md);
     margin-top: var(--space-lg);
   }
+
+  .insights-excluded {
+    .excluded-caption {
+      margin: 0 0 var(--space-md);
+      color: var(--text-muted);
+    }
+
+    .excluded-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      margin-bottom: var(--space-sm);
+      color: var(--text-secondary);
+      font-weight: var(--font-weight-medium);
+    }
+
+    .excluded-tag-totals {
+      margin: 0 0 var(--space-md);
+      padding-left: var(--space-lg);
+      color: var(--text-secondary);
+    }
+
+    .ant-table-thead > tr > th {
+      background: var(--bg-secondary);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .ant-table-thead > tr > th,
+    .ant-table-tbody > tr > td {
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .ant-table-tbody > tr:last-child > td {
+      border-bottom: none;
+    }
+  }
+}
+
+.insights-page--phone .insights-excluded {
+  .excluded-phone-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .excluded-phone-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+  }
+
+  .excluded-phone-card-header {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .excluded-phone-vendor {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .excluded-phone-card-body {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-top: var(--space-xs);
+    color: var(--text-muted);
+    font-size: var(--font-size-caption);
+  }
 }
 
 .insights-page--desktop {
