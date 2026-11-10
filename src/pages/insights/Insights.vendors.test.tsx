@@ -3,7 +3,7 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import {render, screen} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import type {CSSProperties, ReactNode} from 'react';
 import {Provider} from 'react-redux';
 import {configureStore} from '@reduxjs/toolkit';
@@ -131,9 +131,11 @@ describe('Insights vendor table', () => {
     expect(await screen.findByRole('columnheader', {name: 'Vendor'})).toBeVisible();
   };
 
+  const vendorsTable = () => document.querySelector('.insights-vendors') as HTMLElement;
+
   it('scrolls the table body on desktop and still shows Count', async () => {
     await renderInsights(true);
-    expect(screen.getByRole('columnheader', {name: 'Count'})).toBeVisible();
+    expect(within(vendorsTable()).getByRole('columnheader', {name: 'Count'})).toBeVisible();
 
     const body = document.querySelector('.insights-vendors .ant-table-body') as HTMLElement;
     expect(body.style.overflowY).toBe('scroll');
@@ -143,8 +145,8 @@ describe('Insights vendor table', () => {
 
   it('scrolls the table body on phone without Count', async () => {
     await renderInsights(false);
-    expect(screen.queryByRole('columnheader', {name: 'Count'})).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', {name: 'Spent'})).toBeVisible();
+    expect(within(vendorsTable()).queryByRole('columnheader', {name: 'Count'})).not.toBeInTheDocument();
+    expect(within(vendorsTable()).getByRole('columnheader', {name: 'Spent'})).toBeVisible();
 
     const body = document.querySelector('.insights-vendors .ant-table-body') as HTMLElement;
     expect(body.style.overflowY).toBe('scroll');

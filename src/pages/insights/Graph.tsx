@@ -29,7 +29,7 @@ const gridColor = () => {
 };
 
 interface LineGraphProps {
-  data: {date: string; total: number}[];
+  data: {date: string; total: number | null}[];
 }
 
 interface PieGraphProps {
@@ -64,6 +64,7 @@ export const LineGraph: React.FC<LineGraphProps> = ({data}) => {
               strokeWidth={2}
               dot={false}
               activeDot={{r: 4}}
+              connectNulls={false}
             />
           </LineChart>
         </ResponsiveContainer>

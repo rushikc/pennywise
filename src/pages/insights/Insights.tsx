@@ -7,7 +7,6 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Chip, Container, IconButton} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import FilterListIcon from '@mui/icons-material/FilterList';
-import SortIcon from '@mui/icons-material/Sort';
 import {Button, Card, Col, Row, Select, Statistic, Table} from 'antd';
 import {DownloadOutlined} from '@ant-design/icons';
 import {ExpenseAPI} from '../../api/ExpenseAPI';
@@ -15,19 +14,20 @@ import {sortByKey} from '../../utility/utility';
 import {exportAsCSV, exportAsXLSX} from './exportReport';
 import {LineGraph, PieGraph} from './Graph';
 import Loading from '../../components/Loading';
-import {
-  CalculationOption,
-  calculationOptions,
-  DateRange,
-  filterOptions,
-  GroupByOption,
-  groupByOptions,
-} from '../dataValidations';
+import {GroupByOption} from '../dataValidations';
 import '../home/Home.scss';
 import './Insights.scss';
 import {useSelector} from 'react-redux';
 import {Expense} from '../../Types';
 import {displayTag, groupKey, primaryTag} from '../../domain/tags';
+import {
+  applyInsightsFilter,
+  cloneInsightsFilter,
+  DEFAULT_INSIGHTS_FILTER,
+  InsightsFilter,
+  resolveDateRanges,
+  summarizeFilter,
+} from '../../domain/insightsFilter';
 import {selectExpense} from '../../store/expenseActions';
 import {useIsDesktop} from '../../hooks/useIsDesktop';
 import {desktop, phone} from '../../styles/designTokens';
@@ -35,8 +35,9 @@ import {
   dailyFigure,
   dailyTrend,
   distributionSlices,
-  expensesInRange,
+  expensesForFilter,
   formatInr,
+  paymentSourceBreakdown,
   monthlyFigure,
   periodChange,
   sumCost,
@@ -45,26 +46,26 @@ import {
 import type {VendorRow} from './insightsMath';
 import {vendorTableBodyHeight, vendorTableColumns} from './vendorTable';
 import {splitForStats} from '../../domain/exclusion';
+import {filterExpensesByPaymentSource} from '../dataValidations';
+import {formatPaidFrom, visiblePaymentSources} from '../../domain/paymentSource';
 import ExcludedExpenses from './ExcludedExpenses';
+import InsightsFilterPopup from './InsightsFilterPopup';
 
 const Insights: React.FC = () => {
   const isDesktop = useIsDesktop();
-  const {tagList, legacyTagList, excludedTags} = useSelector(selectExpense);
+  const {tagList, legacyTagList, excludedTags, paymentSources} = useSelector(selectExpense);
+  const [selectedPaymentKeys, setSelectedPaymentKeys] = useState<string[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [isLoading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<DateRange>('30d');
-  const [showFilters, setShowFilters] = useState(false);
-  const filterPanelRef = useRef<HTMLDivElement>(null);
-  const filterButtonRef = useRef<HTMLDivElement>(null);
-  const [showGroupByOptions, setShowGroupByOptions] = useState(false);
-  const groupByPanelRef = useRef<HTMLDivElement>(null);
-  const groupByButtonRef = useRef<HTMLDivElement>(null);
-  const [selectedGroupBy, setSelectedGroupBy] = useState<GroupByOption>('days');
-  const [selectedCalculation, setSelectedCalculation] = useState<CalculationOption>('median');
+  const [applied, setApplied] = useState<InsightsFilter>(DEFAULT_INSIGHTS_FILTER);
+  const [draft, setDraft] = useState<InsightsFilter>(DEFAULT_INSIGHTS_FILTER);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLElement | null>(null);
   const [showSelectionPanel, setShowSelectionPanel] = useState(false);
   const selectionPanelRef = useRef<HTMLDivElement>(null);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [availableItems, setAvailableItems] = useState<string[]>([]);
+  const nowMs = useMemo(() => Date.now(), []);
 
   useEffect(() => {
     const fetchExpenses = async () => {
@@ -82,28 +83,45 @@ const Insights: React.FC = () => {
     void fetchExpenses();
   }, []);
 
-  const filtered = useMemo(() => expensesInRange(expenses, timeRange), [expenses, timeRange]);
-  const {included, excluded} = useMemo(
+  const ranges = useMemo(() => resolveDateRanges(applied, nowMs), [applied, nowMs]);
+  const filtered = useMemo(
+    () => expensesForFilter(expenses, applied, nowMs),
+    [expenses, applied, nowMs],
+  );
+  const {included: includedAll, excluded} = useMemo(
     () => splitForStats(filtered, excludedTags),
     [filtered, excludedTags],
+  );
+  const included = useMemo(
+    () => filterExpensesByPaymentSource(includedAll, selectedPaymentKeys),
+    [includedAll, selectedPaymentKeys],
   );
   const includedAllDates = useMemo(
     () => splitForStats(expenses, excludedTags).included,
     [expenses, excludedTags],
   );
   const spending = sumCost(included);
-  const daily = dailyFigure(included, timeRange, selectedCalculation);
-  const monthly = monthlyFigure(included, timeRange, selectedCalculation);
-  const change = periodChange(includedAllDates, timeRange);
-  const trend = dailyTrend(included);
-  const slices = distributionSlices(included, selectedGroupBy, {tagList, legacyTagList});
+  const daily = dailyFigure(included, applied, applied.statistic);
+  const monthly = monthlyFigure(included, applied, applied.statistic);
+  const change = periodChange(includedAllDates, applied);
+  const trend = dailyTrend(included, ranges);
+  const slices = distributionSlices(included, applied.groupBy, {tagList, legacyTagList});
   const chartSlices = !isDesktop && selectedItems.length > 0
     ? slices.filter((slice) => selectedItems.includes(slice.name))
     : slices;
   const vendors = topVendors(included);
+  const paidFromRows = paymentSourceBreakdown(included, paymentSources);
+  const paidFromOptions = [
+    {value: 'unknown', label: 'Unknown'},
+    ...visiblePaymentSources(paymentSources).map((item) => ({
+      value: `${item.bank}|${item.kind}|${item.last4}`,
+      label: formatPaidFrom(item, paymentSources) || item.last4,
+    })),
+  ];
   const vendorBodyHeight = vendorTableBodyHeight(isDesktop);
   const vendorColumns = vendorTableColumns(isDesktop);
-  const figureWord = selectedCalculation === 'average' ? 'average' : 'median';
+  const figureWord = applied.statistic === 'average' ? 'average' : 'median';
+  const summaryLabel = summarizeFilter(applied);
 
   const getCostRange = useCallback((cost: number): string => {
     if (cost <= 100) return '₹0-₹100';
@@ -157,34 +175,38 @@ const Insights: React.FC = () => {
   }, [getCostRange, tagList, legacyTagList]);
 
   useEffect(() => {
-    if (selectedGroupBy === 'days') {
+    if (applied.groupBy === 'days') {
       setAvailableItems([]);
       setSelectedItems([]);
       return;
     }
-    const items = getAvailableItems(included, selectedGroupBy);
+    const items = getAvailableItems(included, applied.groupBy);
     setAvailableItems(items);
     if (selectedItems.length === 0 && items.length > 0) {
       setSelectedItems(items.slice(0, 5));
     }
-  }, [selectedGroupBy, expenses, timeRange, getAvailableItems, selectedItems.length, included]);
+  }, [applied.groupBy, expenses, getAvailableItems, selectedItems.length, included]);
 
-  const toggleFilters = () => {
-    setShowFilters(!showFilters);
-    if (showGroupByOptions) setShowGroupByOptions(false);
+  const openFilter = (event: React.MouseEvent<HTMLElement>) => {
+    filterButtonRef.current = event.currentTarget;
+    setDraft(cloneInsightsFilter(applied));
+    setFilterOpen(true);
     if (showSelectionPanel) setShowSelectionPanel(false);
   };
 
-  const toggleGroupByOptions = () => {
-    setShowGroupByOptions(!showGroupByOptions);
-    if (showFilters) setShowFilters(false);
-    if (showSelectionPanel) setShowSelectionPanel(false);
+  const closeFilter = () => {
+    setFilterOpen(false);
+    filterButtonRef.current?.focus();
+  };
+
+  const applyFilter = () => {
+    setApplied(applyInsightsFilter(draft));
+    closeFilter();
   };
 
   const toggleSelectionPanel = () => {
     setShowSelectionPanel(!showSelectionPanel);
-    if (showFilters) setShowFilters(false);
-    if (showGroupByOptions) setShowGroupByOptions(false);
+    if (filterOpen) setFilterOpen(false);
   };
 
   if (isLoading) {
@@ -192,6 +214,18 @@ const Insights: React.FC = () => {
   }
 
   const percentValue = change.percent === null ? '—' : `${Math.round(change.percent)} %`;
+  const filterTrigger = (
+    <Chip
+      icon={<FilterListIcon/>}
+      label={summaryLabel}
+      clickable
+      color="primary"
+      onClick={openFilter}
+      aria-haspopup="dialog"
+      aria-expanded={filterOpen}
+      data-testid="insights-filter-trigger"
+    />
+  );
 
   return (
     <Container
@@ -202,26 +236,16 @@ const Insights: React.FC = () => {
 
       {isDesktop && (
         <div className="insights-filters">
+          {filterTrigger}
           <Select
-            aria-label="Time range"
-            value={timeRange}
-            options={filterOptions.map((option) => ({value: option.id, label: option.label}))}
-            onChange={(value) => setTimeRange(value)}
-          />
-          <Select
-            aria-label="Group by"
-            value={selectedGroupBy}
-            options={groupByOptions.map((option) => ({value: option.id, label: option.label}))}
-            onChange={(value) => {
-              setSelectedGroupBy(value);
-              setSelectedItems([]);
-            }}
-          />
-          <Select
-            aria-label="Calculation"
-            value={selectedCalculation}
-            options={calculationOptions.map((option) => ({value: option.id, label: option.label}))}
-            onChange={(value) => setSelectedCalculation(value)}
+            data-testid="insights-paid-from"
+            aria-label="Paid from"
+            mode="multiple"
+            allowClear
+            placeholder="Paid from"
+            value={selectedPaymentKeys}
+            onChange={(value) => setSelectedPaymentKeys(value as string[])}
+            options={paidFromOptions}
           />
         </div>
       )}
@@ -265,6 +289,19 @@ const Insights: React.FC = () => {
         </Col>
       </Row>
 
+      <Card title="By payment source" className="insights-section" data-testid="insights-paid-from-card">
+        <Table
+          rowKey="key"
+          dataSource={paidFromRows}
+          pagination={false}
+          columns={[
+            {title: 'Source', dataIndex: 'label'},
+            {title: 'Count', dataIndex: 'count', width: isDesktop ? 80 : 64},
+            {title: 'Spent', dataIndex: 'spent', render: (value: number) => formatInr(value)},
+          ]}
+        />
+      </Card>
+
       <Card
         title="Top vendors"
         className="insights-section insights-vendors"
@@ -281,63 +318,55 @@ const Insights: React.FC = () => {
       </Card>
 
       <div className="insights-export">
-        <Button icon={<DownloadOutlined/>} onClick={() => exportAsXLSX(included, timeRange)}>
+        <Button icon={<DownloadOutlined/>} onClick={() => exportAsXLSX(included, summaryLabel)}>
           Export XLSX
         </Button>
-        <Button icon={<DownloadOutlined/>} onClick={() => exportAsCSV(included, timeRange)}>
+        <Button icon={<DownloadOutlined/>} onClick={() => exportAsCSV(included, summaryLabel)}>
           Export CSV
         </Button>
       </div>
 
       <ExcludedExpenses expenses={excluded} excludedTags={excludedTags} isDesktop={isDesktop}/>
 
+      <InsightsFilterPopup
+        open={filterOpen}
+        anchorEl={filterButtonRef.current}
+        isDesktop={isDesktop}
+        draft={draft}
+        expenses={expenses}
+        nowMs={nowMs}
+        onDraftChange={setDraft}
+        onApply={applyFilter}
+        onCancel={closeFilter}
+      />
+
       {!isDesktop && (
         <>
           <div className="buttons-container">
-            <div className="filter-button" ref={filterButtonRef} onClick={toggleFilters}>
-              <Chip
-                icon={<FilterListIcon/>}
-                label={filterOptions.find((option) => option.id === timeRange)?.label}
-                clickable
-                color="primary"
-              />
+            <div className="filter-button">
+              {filterTrigger}
             </div>
-            <div className="group-by-button" ref={groupByButtonRef} onClick={toggleGroupByOptions}>
-              <Chip
-                icon={<SortIcon/>}
-                label={`Group: ${groupByOptions.find((option) => option.id === selectedGroupBy)?.label}`}
-                clickable
-                color="primary"
-              />
+            <div className="insights-phone-paid-from" data-testid="insights-paid-from">
+              {paidFromOptions.map((option) => {
+                const selected = selectedPaymentKeys.includes(option.value);
+                return (
+                  <Chip
+                    key={option.value}
+                    label={option.label}
+                    size="small"
+                    color="primary"
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => {
+                      setSelectedPaymentKeys(selected
+                        ? selectedPaymentKeys.filter((key) => key !== option.value)
+                        : [...selectedPaymentKeys, option.value]);
+                    }}
+                    className="filter-chip"
+                  />
+                );
+              })}
             </div>
           </div>
-
-          <FilterPanel
-            show={showFilters}
-            onClose={() => setShowFilters(false)}
-            selectedRange={timeRange}
-            onRangeChange={(range) => {
-              setTimeRange(range);
-              setShowFilters(false);
-            }}
-            panelRef={filterPanelRef}
-          />
-          <GroupByPanel
-            show={showGroupByOptions}
-            onClose={() => setShowGroupByOptions(false)}
-            selectedGroupBy={selectedGroupBy}
-            selectedCalculation={selectedCalculation}
-            onGroupByChange={(option) => {
-              setSelectedGroupBy(option);
-              setShowGroupByOptions(false);
-              setSelectedItems([]);
-            }}
-            onCalculationChange={(option) => {
-              setSelectedCalculation(option);
-              setShowGroupByOptions(false);
-            }}
-            panelRef={groupByPanelRef}
-          />
           <SelectionPanel
             show={showSelectionPanel}
             onClose={() => setShowSelectionPanel(false)}
@@ -356,90 +385,6 @@ const Insights: React.FC = () => {
 };
 
 export default Insights;
-
-const FilterPanel: React.FC<{
-  show: boolean;
-  onClose: () => void;
-  selectedRange: DateRange;
-  onRangeChange: (range: DateRange) => void;
-  panelRef: React.RefObject<HTMLDivElement>;
-}> = ({show, onClose, selectedRange, onRangeChange, panelRef}) => {
-  if (!show) return null;
-  return (
-    <div className="filter-panel" ref={panelRef}>
-      <div className="panel-header">
-        <span className="panel-title">Filter by date range</span>
-        <IconButton size="small" className="close-button" onClick={onClose}>
-          <CloseIcon/>
-        </IconButton>
-      </div>
-      <div className="filter-options">
-        {filterOptions.map(option => (
-          <Chip
-            key={option.id}
-            label={option.label}
-            color="primary"
-            variant={selectedRange === option.id ? 'filled' : 'outlined'}
-            onClick={() => onRangeChange(option.id)}
-            className="filter-chip"
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const GroupByPanel: React.FC<{
-  show: boolean;
-  onClose: () => void;
-  selectedGroupBy: GroupByOption;
-  selectedCalculation: CalculationOption;
-  onGroupByChange: (o: GroupByOption) => void;
-  onCalculationChange: (o: CalculationOption) => void;
-  panelRef: React.RefObject<HTMLDivElement>;
-}> = ({show, onClose, selectedGroupBy, selectedCalculation, onGroupByChange, onCalculationChange, panelRef}) => {
-  if (!show) return null;
-  return (
-    <div className="group-by-panel" ref={panelRef}>
-      <div className="panel-header">
-        <span className="panel-title">Insights Options</span>
-        <IconButton size="small" className="close-button" onClick={onClose}>
-          <CloseIcon/>
-        </IconButton>
-      </div>
-      <div className="panel-section">
-        <div className="section-title">Group by</div>
-        <div className="group-by-options">
-          {groupByOptions.map(option => (
-            <Chip
-              key={option.id}
-              label={option.label}
-              color="primary"
-              variant={selectedGroupBy === option.id ? 'filled' : 'outlined'}
-              onClick={() => onGroupByChange(option.id)}
-              className="filter-chip"
-            />
-          ))}
-        </div>
-      </div>
-      <div className="panel-section">
-        <div className="section-title">Calculation</div>
-        <div className="group-by-options">
-          {calculationOptions.map(option => (
-            <Chip
-              key={option.id}
-              label={option.label}
-              color="primary"
-              variant={selectedCalculation === option.id ? 'filled' : 'outlined'}
-              onClick={() => onCalculationChange(option.id)}
-              className="filter-chip"
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 export const SelectionPanel: React.FC<{
   show: boolean;

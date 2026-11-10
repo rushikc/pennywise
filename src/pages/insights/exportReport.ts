@@ -7,7 +7,6 @@ import {Expense} from '../../Types';
 import {displayTag, extraTags, primaryTag} from '../../domain/tags';
 import {Workbook} from 'exceljs';
 import {saveAs} from 'file-saver';
-import {filterOptions} from '../dataValidations';
 import {getCurrentDate} from '../../utility/utility';
 import {json2csv} from 'json-2-csv';
 
@@ -74,12 +73,11 @@ export const formatExpenses = (
  * @param fileType File extension (xlsx, csv, etc.)
  * @returns Generated filename
  */
-const generateFilename = (timeRange: string, fileType: string): string => {
-  const rangeLabel = filterOptions.find(opt => opt.id === timeRange)?.label || timeRange;
+const generateFilename = (rangeLabel: string, fileType: string): string => {
   const dateStr = getCurrentDate('YYYYMMDD_HHmmss');
 
   return `Pennywise_${rangeLabel}_range_${dateStr}.${fileType}`
-    .replace(' ', '')
+    .replace(/[·,\s]+/g, '_')
     .toLowerCase();
 };
 

@@ -93,6 +93,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   --tile-icon-autotag: #4db6ac;
   --tile-icon-duplicate: #ef5350;
   --tile-icon-banks: #26a69a;
+  --tile-icon-payment: #5c6bc0;
   --tile-icon-signout: #f44336;
   --error-modal-bg: #121212;
   --error-modal-text: #e0e0e0;
@@ -118,6 +119,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   --card-padding: 16px;
   --section-gap: 16px;
   --control-height: 36px;
+  --insights-filter-popup-width: 100%;
 
   // Type
   --font-size-display: 24px;
@@ -172,6 +174,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     --font-size-body: 15px;
     --font-size-subtext: 13px;
     --font-size-caption: 12px;
+    --insights-filter-popup-width: 36rem;
   }
 }
 

@@ -6,6 +6,23 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import dayjs, {Dayjs} from 'dayjs';
 import type {CalculationOption, DateRange, GroupByOption} from '../dataValidations';
 import {displayTag, groupKey, primaryTag, tagListStatus} from '../../domain/tags';
+import {
+  calendarDayCount,
+  calendarMonthCount,
+  DEFAULT_INSIGHTS_FILTER,
+  filterExpensesByRanges,
+  inDateRanges,
+  InsightsFilter,
+  istParts,
+  resolveComparisonRanges,
+  resolveDateRanges,
+} from '../../domain/insightsFilter';
+import {
+  formatPaidFrom,
+  paymentSourceKey,
+  type PaymentSource,
+  type PaymentSourceCatalogEntry,
+} from '../../domain/paymentSource';
 
 export interface InsightExpense {
   cost: number;
@@ -14,6 +31,7 @@ export interface InsightExpense {
   tag?: string | null;
   tags?: string[];
   description?: string;
+  paymentSource?: PaymentSource;
 }
 
 export interface VendorRow {
@@ -21,19 +39,6 @@ export interface VendorRow {
   count: number;
   spent: number;
 }
-
-const RANGE_DAYS: Record<DateRange, number> = {
-  '1d': 1,
-  '7d': 7,
-  '14d': 14,
-  '30d': 30,
-  '60d': 60,
-  '90d': 90,
-  '180d': 180,
-  '366d': 366,
-  '732d': 732,
-  '1800d': 1800,
-};
 
 export const sumCost = (expenses: Pick<InsightExpense, 'cost'>[]): number => {
   return expenses.reduce((sum, expense) => sum + Number(expense.cost), 0);
@@ -43,21 +48,12 @@ export const formatInr = (amount: number): string => {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;
 };
 
-const rangeLengthDays = (range: DateRange): number => RANGE_DAYS[range] ?? 7;
-
 export const rangeDayCount = (
   range: DateRange,
   expenses: Pick<InsightExpense, 'date'>[],
   now: Dayjs = dayjs(),
 ): number => {
-  if (range !== '1800d') {
-    return rangeLengthDays(range);
-  }
-  if (expenses.length === 0) {
-    return 1;
-  }
-  const earliest = dayjs(Math.min(...expenses.map((expense) => expense.date)));
-  return Math.max(1, now.startOf('day').diff(earliest.startOf('day'), 'day') + 1);
+  return calendarDayCount({...DEFAULT_INSIGHTS_FILTER, period: range}, now.valueOf(), expenses);
 };
 
 export const rangeMonthCount = (
@@ -65,15 +61,7 @@ export const rangeMonthCount = (
   expenses: Pick<InsightExpense, 'date'>[],
   now: Dayjs = dayjs(),
 ): number => {
-  if (range === '1800d') {
-    if (expenses.length === 0) {
-      return 1;
-    }
-    const earliest = dayjs(Math.min(...expenses.map((expense) => expense.date)));
-    const months = (now.year() - earliest.year()) * 12 + (now.month() - earliest.month()) + 1;
-    return Math.max(1, months);
-  }
-  return Math.max(1, Math.round(rangeLengthDays(range) / 30));
+  return calendarMonthCount({...DEFAULT_INSIGHTS_FILTER, period: range}, now.valueOf(), expenses);
 };
 
 export const expensesInRange = <T extends Pick<InsightExpense, 'date'>>(
@@ -81,11 +69,18 @@ export const expensesInRange = <T extends Pick<InsightExpense, 'date'>>(
   range: DateRange,
   now: Dayjs = dayjs(),
 ): T[] => {
-  const start = now.subtract(rangeLengthDays(range), 'day');
-  return expenses.filter((expense) => {
-    const date = dayjs(expense.date);
-    return date.isAfter(start) || date.isSame(start, 'day');
-  });
+  return filterExpensesByRanges(
+    expenses,
+    resolveDateRanges({...DEFAULT_INSIGHTS_FILTER, period: range}, now.valueOf()),
+  );
+};
+
+export const expensesForFilter = <T extends Pick<InsightExpense, 'date'>>(
+  expenses: T[],
+  filter: InsightsFilter,
+  nowMs: number = Date.now(),
+): T[] => {
+  return filterExpensesByRanges(expenses, resolveDateRanges(filter, nowMs));
 };
 
 const median = (values: number[]): number => {
@@ -106,9 +101,13 @@ const totalsBy = (expenses: InsightExpense[], keyOf: (expense: InsightExpense) =
   return Array.from(buckets.values());
 };
 
+const asFilter = (range: DateRange | InsightsFilter): InsightsFilter => {
+  return typeof range === 'string' ? {...DEFAULT_INSIGHTS_FILTER, period: range} : range;
+};
+
 export const dailyFigure = (
   expenses: InsightExpense[],
-  range: DateRange,
+  range: DateRange | InsightsFilter,
   calculation: CalculationOption,
   now: Dayjs = dayjs(),
 ): number => {
@@ -116,14 +115,17 @@ export const dailyFigure = (
     return 0;
   }
   if (calculation === 'median') {
-    return median(totalsBy(expenses, (expense) => dayjs(expense.date).format('YYYY-MM-DD')));
+    return median(totalsBy(expenses, (expense) => {
+      const parts = istParts(expense.date);
+      return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+    }));
   }
-  return sumCost(expenses) / rangeDayCount(range, expenses, now);
+  return sumCost(expenses) / calendarDayCount(asFilter(range), now.valueOf(), expenses);
 };
 
 export const monthlyFigure = (
   expenses: InsightExpense[],
-  range: DateRange,
+  range: DateRange | InsightsFilter,
   calculation: CalculationOption,
   now: Dayjs = dayjs(),
 ): number => {
@@ -131,31 +133,37 @@ export const monthlyFigure = (
     return 0;
   }
   if (calculation === 'median') {
-    return median(totalsBy(expenses, (expense) => dayjs(expense.date).format('YYYY-MM')));
+    return median(totalsBy(expenses, (expense) => {
+      const parts = istParts(expense.date);
+      return `${parts.year}-${String(parts.month).padStart(2, '0')}`;
+    }));
   }
-  return sumCost(expenses) / rangeMonthCount(range, expenses, now);
+  return sumCost(expenses) / calendarMonthCount(asFilter(range), now.valueOf(), expenses);
 };
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const periodChange = (
   expenses: InsightExpense[],
-  range: DateRange,
+  range: DateRange | InsightsFilter,
   now: Dayjs = dayjs(),
 ): {label: string; percent: number | null} => {
-  const days = range === '1800d' ? rangeDayCount(range, expenses, now) : rangeLengthDays(range);
-  const currentStart = now.subtract(days, 'day');
-  const previousStart = now.subtract(days * 2, 'day');
-  const inCurrent = (date: number) => {
-    const value = dayjs(date);
-    return value.isAfter(currentStart) || value.isSame(currentStart, 'day');
-  };
-  const current = sumCost(expenses.filter((expense) => inCurrent(expense.date)));
-  const previous = sumCost(expenses.filter((expense) => {
-    const value = dayjs(expense.date);
-    const afterPrevious = value.isAfter(previousStart) || value.isSame(previousStart, 'day');
-    return afterPrevious && !inCurrent(expense.date);
-  }));
-  const currentMonth = now.format('MMM');
-  const previousMonth = currentStart.format('MMM');
+  const filter = asFilter(range);
+  const nowMs = now.valueOf();
+  const currentRanges = resolveDateRanges(filter, nowMs);
+  const previousRanges = resolveComparisonRanges(filter, nowMs);
+  const current = sumCost(filterExpensesByRanges(expenses, currentRanges));
+  const previous = sumCost(filterExpensesByRanges(expenses, previousRanges));
+  if (filter.dateMode === 'months') {
+    return {
+      label: 'vs prior year',
+      percent: previous === 0 ? null : ((current - previous) / previous) * 100,
+    };
+  }
+  const nowParts = istParts(nowMs);
+  const startParts = istParts(currentRanges[0]?.start ?? nowMs);
+  const currentMonth = MONTH_SHORT[nowParts.month - 1];
+  const previousMonth = MONTH_SHORT[startParts.month - 1];
   return {
     label: currentMonth === previousMonth ? 'vs prior' : `${currentMonth} vs ${previousMonth}`,
     percent: previous === 0 ? null : ((current - previous) / previous) * 100,
@@ -205,7 +213,8 @@ export const distributionSlices = (
       name = costRange(Number(expense.cost));
       key = name;
     } else {
-      name = dayjs(expense.date).format('D MMM');
+      const parts = istParts(expense.date);
+      name = `${parts.day} ${MONTH_SHORT[parts.month - 1]}`;
       key = name;
     }
     const current = groups.get(key);
@@ -218,16 +227,59 @@ export const distributionSlices = (
   return Array.from(groups.values()).sort((a, b) => b.value - a.value);
 };
 
-export const dailyTrend = (expenses: InsightExpense[]): {date: string; total: number}[] => {
+export type TrendPoint = {date: string; total: number | null};
+
+export const dailyTrend = (
+  expenses: InsightExpense[],
+  ranges: {start: number; end: number}[] = [],
+): TrendPoint[] => {
   const days = new Map<string, {label: string; total: number; ts: number}>();
   expenses.forEach((expense) => {
-    const date = dayjs(expense.date);
-    const key = date.format('YYYY-MM-DD');
-    const current = days.get(key) || {label: date.format('D MMM'), total: 0, ts: date.startOf('day').valueOf()};
+    if (ranges.length > 0 && !inDateRanges(expense.date, ranges)) {
+      return;
+    }
+    const parts = istParts(expense.date);
+    const key = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+    const current = days.get(key) || {
+      label: `${parts.day} ${MONTH_SHORT[parts.month - 1]}`,
+      total: 0,
+      ts: Date.UTC(parts.year, parts.month - 1, parts.day),
+    };
     current.total += Number(expense.cost);
     days.set(key, current);
   });
-  return Array.from(days.values())
-    .sort((a, b) => a.ts - b.ts)
-    .map(({label, total}) => ({date: label, total}));
+  const ordered = Array.from(days.values()).sort((a, b) => a.ts - b.ts);
+  const points: TrendPoint[] = [];
+  ordered.forEach((item, index) => {
+    if (index > 0 && item.ts - ordered[index - 1].ts > 24 * 60 * 60 * 1000) {
+      points.push({date: '', total: null});
+    }
+    points.push({date: item.label, total: item.total});
+  });
+  return points;
+};
+
+export type PaymentSourceRow = {
+  key: string;
+  label: string;
+  count: number;
+  spent: number;
+};
+
+export const paymentSourceBreakdown = (
+  expenses: InsightExpense[],
+  catalog: PaymentSourceCatalogEntry[] = [],
+): PaymentSourceRow[] => {
+  const groups = new Map<string, PaymentSourceRow>();
+  for (const expense of expenses) {
+    const key = paymentSourceKey(expense.paymentSource || {}) || 'unknown';
+    const label = key === 'unknown'
+      ? 'Unknown'
+      : (formatPaidFrom(expense.paymentSource, catalog) || key);
+    const current = groups.get(key) || {key, label, count: 0, spent: 0};
+    current.count += 1;
+    current.spent += Number(expense.cost);
+    groups.set(key, current);
+  }
+  return Array.from(groups.values()).sort((a, b) => b.spent - a.spent);
 };
