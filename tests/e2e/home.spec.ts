@@ -114,7 +114,7 @@ test.describe('home list', () => {
     if (isDesktop) {
       await expect(page.locator('.dash-amount').first()).toHaveText(monthSpent);
       await openHomeFilter(page);
-      await page.getByText('1 Day', {exact: true}).click();
+      await page.getByTestId('home-filter-popup').getByRole('button', {name: '1 Day', exact: true}).click();
       await applyHomeFilter(page);
       await expect(page.getByTestId('expense-row')).toHaveCount(inRange(1).length);
       await expect(page.locator('.dash-amount').first()).toHaveText(monthSpent);
@@ -124,7 +124,7 @@ test.describe('home list', () => {
     const summary = page.getByRole('region', {name: 'Spending summary'});
     await expect(summary.locator('.phone-stats-amount')).toHaveText(weekSpent);
     await openHomeFilter(page);
-    await page.getByText('1 Day', {exact: true}).click();
+    await page.getByTestId('home-filter-popup').getByRole('button', {name: '1 Day', exact: true}).click();
     await applyHomeFilter(page);
     await expect(summary.locator('.phone-stats-amount')).toHaveText(daySpent);
     await expect(summary).toContainText(`${inRange(1).length} expenses`);
@@ -189,7 +189,7 @@ test.describe('home filter popup', () => {
     const juneDebit = debitSpent(june);
 
     await openHomeFilter(page);
-    await page.getByText('Jun', {exact: true}).click();
+    await page.getByTestId('home-filter-popup').getByRole('button', {name: 'Jun', exact: true}).click();
     await applyHomeFilter(page);
     await expect(page.getByTestId('expense-row')).toHaveCount(june.length);
     const newestDay = june.reduce((latest, row) => Math.max(latest, row.date), 0);
@@ -205,22 +205,23 @@ test.describe('home filter popup', () => {
 
     await groupHomeBy(page, isDesktop, 'Tags');
     await openHomeFilter(page);
-    await page.getByRole('tab', {name: /sort/i}).click();
-    await page.getByText('Expenses Count', {exact: true}).click();
+    const popup = page.getByTestId('home-filter-popup');
+    await popup.getByRole('tab', {name: /sort/i}).click();
+    await popup.getByRole('button', {name: 'Expenses Count', exact: true}).click();
     await applyHomeFilter(page);
     await expect(page.getByTestId('home-filter-trigger')).toContainText('Count');
 
     await openHomeFilter(page);
-    await page.getByRole('tab', {name: /paid from/i}).click();
-    await page.getByRole('button', {name: /Credit card ••1234/}).click();
+    await popup.getByRole('tab', {name: /paid from/i}).click();
+    await page.getByTestId('home-paid-from').getByRole('button', {name: 'Credit card ••1234'}).click();
     await applyHomeFilter(page);
     await expect(rowFor(page, 'city cafe')).toBeVisible();
     await expect(rowFor(page, 'book nook')).toHaveCount(0);
 
     const beforeSearch = await page.getByTestId('expense-row').count();
     await openHomeFilter(page);
-    await page.getByText('1 Day', {exact: true}).click();
-    await page.getByRole('button', {name: 'Cancel'}).click();
+    await popup.getByRole('button', {name: '1 Day', exact: true}).click();
+    await popup.getByRole('button', {name: 'Cancel'}).click();
     await expect(page.getByTestId('home-filter-popup')).toHaveCount(0);
     await expect(page.getByTestId('expense-row')).toHaveCount(beforeSearch);
 

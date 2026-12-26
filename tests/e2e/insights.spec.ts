@@ -90,16 +90,18 @@ test.describe('insights', () => {
   };
 
   const applyFilter = async (page: Page) => {
-    await page.getByRole('button', {name: 'Apply'}).click();
-    await expect(page.getByTestId('insights-filter-popup')).toHaveCount(0);
+    const popup = page.getByTestId('insights-filter-popup');
+    await popup.getByRole('button', {name: 'Apply'}).click();
+    await expect(popup).toHaveCount(0);
   };
 
   test('tag groups merge case variants and mark tags missing from the list', async ({app: page, isDesktop}) => {
     test.skip(isDesktop, 'The group chooser panel is the mobile layout.');
     await page.goto('/stats');
     await openFilter(page);
-    await page.getByRole('tab', {name: /group by/i}).click();
-    await page.getByText('Tags', {exact: true}).click();
+    const popup = page.getByTestId('insights-filter-popup');
+    await popup.getByRole('tab', {name: /group by/i}).click();
+    await popup.getByRole('button', {name: 'Tags', exact: true}).click();
     await applyFilter(page);
     await page.getByRole('button', {name: 'Choose groups'}).click();
 

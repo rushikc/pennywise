@@ -4,9 +4,13 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import React from 'react';
+import {Link} from 'react-router-dom';
 import {useAuth} from '../pages/login/AuthContext';
+import {firebaseConfig} from '../firebase/firebase-public';
 import {IS_DEMO_BUILD} from '../utility/buildMode';
 import './DemoBanner.scss';
+
+const canSignIn = !(__DEMO_BUILD__ || IS_DEMO_BUILD) && Boolean(firebaseConfig.projectId);
 
 const DemoBanner: React.FC = () => {
   const {dataMode} = useAuth();
@@ -34,7 +38,13 @@ const DemoBanner: React.FC = () => {
 
   return (
     <div className="demo-banner" role="status">
-      You&apos;re viewing demo data.
+      <span>You&apos;re viewing demo data.</span>
+      {canSignIn && (
+        <>
+          {' '}
+          <Link className="demo-banner__link" to="/login">Sign in</Link>
+        </>
+      )}
     </div>
   );
 };

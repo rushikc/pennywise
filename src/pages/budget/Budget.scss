@@ -390,25 +390,30 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
     align-items: center;
     gap: var(--space-md);
     flex-wrap: wrap;
-    padding-bottom: var(--space-lg);
+    padding-bottom: var(--space-xl);
+
+    .MuiTypography-root {
+      font-size: var(--font-size-h1);
+      font-weight: var(--font-weight-bold);
+    }
   }
 
   .budget-toolbar {
     display: flex;
     align-items: center;
-    gap: var(--space-sm);
+    gap: var(--space-md);
     margin-left: auto;
     flex-wrap: wrap;
   }
 
   .budget-toolbar .ant-select {
-    min-width: 140px;
+    min-width: 160px;
   }
 
   .budget-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--section-gap);
+    gap: var(--space-xl);
 
     > * {
       min-width: 0;
@@ -419,7 +424,60 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
       height: 100%;
 
       .MuiCardContent-root {
-        padding: var(--card-padding);
+        padding: var(--space-xl);
+      }
+
+      .budget-card-header {
+        margin-bottom: var(--space-xl);
+
+        .budget-name {
+          font-size: var(--font-size-h2);
+          font-weight: var(--font-weight-semibold);
+          line-height: var(--line-height-tight);
+        }
+
+        .budget-amount {
+          font-size: var(--font-size-title);
+          padding: var(--space-sm) var(--space-md);
+        }
+      }
+
+      .budget-progress {
+        margin-bottom: var(--space-xl);
+
+        .progress-info {
+          margin-bottom: var(--space-md);
+
+          .spent-amount,
+          .remaining-amount {
+            font-size: var(--font-size-body);
+          }
+        }
+
+        .progress-bar-container {
+          gap: var(--space-lg);
+
+          .progress-bar-wrapper .progress-bar {
+            height: var(--space-md);
+            border-radius: var(--radius-md);
+          }
+
+          .progress-percentage {
+            font-size: var(--font-size-body);
+            min-width: 3.5em;
+          }
+        }
+      }
+
+      .budget-tags {
+        gap: var(--space-md);
+
+        .tag-chip {
+          height: auto;
+          min-height: calc(var(--space-xl) + var(--space-xs));
+          font-size: var(--font-size-body);
+          padding: var(--space-xs) var(--space-md);
+        }
       }
     }
   }

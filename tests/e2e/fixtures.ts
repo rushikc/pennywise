@@ -20,7 +20,9 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   user: async ({}, use, testInfo) => {
-    const user = userForWorker(testInfo.parallelIndex);
+    // Desktop and mobile run in parallel; shift mobile onto the second half of the user pool.
+    const index = testInfo.parallelIndex + (testInfo.project.name === 'mobile' ? 4 : 0);
+    const user = userForWorker(index);
     await seedUserData(user.uid);
     await use(user);
   },
@@ -43,6 +45,10 @@ export async function signIn(
   expectLive = true,
 ): Promise<void> {
   await page.clock.install({time: E2E_NOW});
+  await page.addInitScript(() => {
+    window.localStorage.removeItem('pennywise.homeFilter');
+    window.localStorage.removeItem('pennywise.insightsFilter');
+  });
   await page.goto('/login');
   await page.waitForFunction(() => Boolean(window.__pennywiseE2E));
   await page.evaluate(
@@ -113,8 +119,9 @@ export async function longPress(page: Page, row: Locator): Promise<void> {
 
 /** Switches the home list grouping on either layout. */
 export async function applyHomeFilter(page: Page): Promise<void> {
-  await page.getByRole('button', {name: 'Apply'}).click();
-  await expect(page.getByTestId('home-filter-popup')).toHaveCount(0);
+  const popup = page.getByTestId('home-filter-popup');
+  await popup.getByRole('button', {name: 'Apply'}).click();
+  await expect(popup).toHaveCount(0);
 }
 
 export async function openHomeFilter(page: Page): Promise<void> {
@@ -125,8 +132,9 @@ export async function openHomeFilter(page: Page): Promise<void> {
 export async function groupHomeBy(page: Page, isDesktop: boolean, label: 'Days' | 'Vendor' | 'Tags' | 'Cost'): Promise<void> {
   void isDesktop;
   await openHomeFilter(page);
-  await page.getByRole('tab', {name: /group by/i}).click();
-  await page.getByText(label, {exact: true}).click();
+  const popup = page.getByTestId('home-filter-popup');
+  await popup.getByRole('tab', {name: /group by/i}).click();
+  await popup.getByRole('button', {name: label, exact: true}).click();
   await applyHomeFilter(page);
 }
 

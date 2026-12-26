@@ -19,6 +19,15 @@ test.describe('auth', () => {
     await expect(rowFor(page, 'city cafe').filter({hasText: 'Team lunch'})).toHaveCount(0);
   });
 
+  test('signed-out profile Sign In opens Google sign-in', async ({page}) => {
+    await page.clock.install({time: E2E_NOW});
+    await page.goto('/profile');
+    await expect(demoBanner(page)).toBeVisible();
+    await page.getByText('Sign In', {exact: true}).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('button', {name: 'Sign in with Google'})).toBeVisible();
+  });
+
   test('an allowlisted emulator user gets live data and no banner', async ({app: page}) => {
     await expect(rowFor(page, 'city cafe').first()).toBeVisible();
     await expect(rowFor(page, 'pet pals')).toHaveCount(2);

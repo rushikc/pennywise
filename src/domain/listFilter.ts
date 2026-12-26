@@ -187,23 +187,57 @@ export const cloneHomeFilter = (filter: HomeFilter): HomeFilter => ({
   paymentSourceKeys: [...filter.paymentSourceKeys],
 });
 
-export const resetInsightsFilterDraft = (): InsightsFilter => {
-  return cloneInsightsFilter(DEFAULT_INSIGHTS_FILTER);
+/** Bumped when the stored filter shape/defaults change; older stored defaults migrate to the current month. */
+export const FILTER_STORAGE_VERSION = 2;
+
+export const currentMonthKey = (nowMs: number = Date.now()): MonthKey => {
+  const now = istParts(nowMs);
+  return {year: now.year, month: now.month};
 };
 
-export const resetHomeFilterDraft = (): HomeFilter => {
-  return cloneHomeFilter(DEFAULT_HOME_FILTER);
+/** Default Insights filter: the current calendar month (IST). */
+export const defaultInsightsFilter = (nowMs: number = Date.now()): InsightsFilter => ({
+  ...cloneInsightsFilter(DEFAULT_INSIGHTS_FILTER),
+  dateMode: 'months',
+  months: [currentMonthKey(nowMs)],
+});
+
+/** Default Home filter: the current calendar month (IST). */
+export const defaultHomeFilter = (nowMs: number = Date.now()): HomeFilter => ({
+  ...cloneHomeFilter(DEFAULT_HOME_FILTER),
+  dateMode: 'months',
+  months: [currentMonthKey(nowMs)],
+});
+
+export const resetInsightsFilterDraft = (nowMs: number = Date.now()): InsightsFilter => {
+  return defaultInsightsFilter(nowMs);
+};
+
+export const resetHomeFilterDraft = (nowMs: number = Date.now()): HomeFilter => {
+  return defaultHomeFilter(nowMs);
+};
+
+/** True when nothing usable is stored, or a pre-v2 entry still holds the old rolling-days default. */
+const usesLegacyDefault = (source: Record<string, unknown>, legacyPeriod: DateRange, periodRaw: unknown): boolean => {
+  if (Object.keys(source).length === 0) {
+    return true;
+  }
+  if (source.v === FILTER_STORAGE_VERSION) {
+    return false;
+  }
+  return source.dateMode !== 'months' && (periodRaw === undefined || periodRaw === legacyPeriod);
 };
 
 export const normalizeInsightsFilter = (raw: unknown): InsightsFilter => {
   const source = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const months = parseMonths(source.months);
   const paymentSourceKeys = parsePaymentKeys(source.paymentSourceKeys);
-  const dateMode = source.dateMode === 'months' && months.length > 0 ? 'months' : 'period';
+  const legacyDefault = usesLegacyDefault(source, DEFAULT_INSIGHTS_FILTER.period, source.period);
+  const dateMode = legacyDefault || (source.dateMode === 'months' && months.length > 0) ? 'months' : 'period';
   return {
     dateMode,
     period: isDateRange(source.period) ? source.period : DEFAULT_INSIGHTS_FILTER.period,
-    months: dateMode === 'months' ? months : [],
+    months: legacyDefault ? [currentMonthKey()] : (dateMode === 'months' ? months : []),
     groupBy: isGroupBy(source.groupBy) ? source.groupBy : DEFAULT_INSIGHTS_FILTER.groupBy,
     statistic: isStatistic(source.statistic) ? source.statistic : DEFAULT_INSIGHTS_FILTER.statistic,
     paymentSourceKeys,
@@ -217,13 +251,14 @@ export const normalizeHomeFilter = (raw: unknown): HomeFilter => {
     source.paymentSourceKeys ?? source.paymentKeys,
   );
   const periodRaw = source.period ?? source.range;
-  const dateMode = source.dateMode === 'months' && months.length > 0 ? 'months' : 'period';
+  const legacyDefault = usesLegacyDefault(source, DEFAULT_HOME_FILTER.period, periodRaw);
+  const dateMode = legacyDefault || (source.dateMode === 'months' && months.length > 0) ? 'months' : 'period';
   const sortRaw = source.sortBy === 'default' ? null : source.sortBy;
   const groupBy = isGroupBy(source.groupBy) ? source.groupBy : DEFAULT_HOME_FILTER.groupBy;
   return {
     dateMode,
     period: isDateRange(periodRaw) ? periodRaw : DEFAULT_HOME_FILTER.period,
-    months: dateMode === 'months' ? months : [],
+    months: legacyDefault ? [currentMonthKey()] : (dateMode === 'months' ? months : []),
     groupBy,
     sortBy: groupBy === 'days' ? (isSortBy(sortRaw) ? sortRaw : null) : (isSortBy(sortRaw) ? sortRaw : null),
     paymentSourceKeys,
@@ -244,7 +279,10 @@ export const readStoredFilter = <T,>(key: string, normalize: (raw: unknown) => T
 
 export const writeStoredFilter = (key: string, value: unknown): void => {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const payload = value && typeof value === 'object' && !Array.isArray(value)
+      ? {...(value as Record<string, unknown>), v: FILTER_STORAGE_VERSION}
+      : value;
+    localStorage.setItem(key, JSON.stringify(payload));
   } catch {
     // ignore quota / private mode
   }

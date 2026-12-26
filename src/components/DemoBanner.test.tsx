@@ -22,5 +22,6 @@ describe('DemoBanner demo build', () => {
       'href',
       'https://github.com/rushikc/pennywise',
     );
+    expect(screen.queryByRole('link', {name: 'Sign in'})).not.toBeInTheDocument();
   });
 });
