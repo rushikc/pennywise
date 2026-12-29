@@ -1,5 +1,5 @@
 ---
-description: Every plan must end with a "Verify and commit" section. Run lint, typecheck, and build for the touched packages, then make a commit decision. Commit substantial work. Leave small work or no-change work uncommitted. Never push.
+description: Every plan must end with a "Verify and commit" section. Run lint, typecheck, and build for the touched packages, then make a commit decision. Commit substantial work. Leave small work or no-change work uncommitted. Push and deploy follow the "Ship after changes" section in AGENTS.md.
 alwaysApply: true
 ---
 
@@ -7,14 +7,14 @@ alwaysApply: true
 
 ## Required plan footer (overrides defaults)
 
-This rule is the user's standing instruction to commit finished plans. It overrides any default "don't commit unless asked" git guidance. Decide yourself. Do not ask. Do not push.
+This rule is the user's standing instruction to commit finished plans. It overrides any default "don't commit unless asked" git guidance. Decide yourself. Do not ask. Push and deploy follow the "Ship after changes" section in AGENTS.md.
 
 Every plan MUST end with a final section titled **"Verify and commit"**, placed after any verify steps supplied in the prompt. Prompt-supplied verify steps (tests, tsc, "don't touch X", etc.) are merged into this section, never a replacement for it. Do not copy the ending of earlier plans in this session; apply this footer fresh every time, including for short or follow-up plans.
 
 The section must contain:
 1. The lint, typecheck, and build commands for the touched packages (see below).
 2. A commit decision: **Commit**, listing the files to stage and the one-line message, or **No commit**, with the reason (small change, or no repo files changed).
-3. "Do not push."
+3. "Push and deploy per AGENTS.md (Ship after changes)."
 
 In agent execution, run this section after the implementation, exactly as the plan lists it.
 
@@ -44,6 +44,8 @@ Rules for this pass:
 
 ## When to commit
 
+This repo's AGENTS.md has a "Ship after changes" section. Every finished set of changes that edits tracked files is committed, pushed and (if a deploy line exists) deployed. The small-work exemption below does not apply to it. It still applies to docs-only checks (skip lint, typecheck, build).
+
 Judge by the kind of change, not the number of files.
 
 **Commit** when the plan adds or changes a flow, user interaction, backend behavior, API, data model, or a multi-part UI, or is otherwise a substantial feature, fix, or refactor. This holds even if it touches only 1-3 files.
@@ -70,4 +72,4 @@ feat: xyz added
 
 ## How
 
-Follow the repo's git safety protocol. In parallel, run `git status`, `git diff` (staged and unstaged), and recent `git log`. Stage the plan's files by path. Commit with a HEREDOC message. Then run `git status` to confirm the commit went through and unrelated local changes are still unstaged. Do not push, amend, or rebase.
+Follow the repo's git safety protocol. In parallel, run `git status`, `git diff` (staged and unstaged), and recent `git log`. Stage the plan's files by path. Commit with a HEREDOC message. Then run `git status` to confirm the commit went through and unrelated local changes are still unstaged. Do not amend or rebase. Push and deploy per the "Ship after changes" section in AGENTS.md.
