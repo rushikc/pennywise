@@ -35,7 +35,7 @@ import {
   type ExpenseEdit,
 } from '../../../domain/tags';
 import {useIsDesktop} from '../../../hooks/useIsDesktop';
-import {TagEditorFields} from './TagEditorFields';
+import {TagEditorFields, TagNoteField} from './TagEditorFields';
 import {Expense} from '../../../Types';
 import {OFFLINE_SAVE_MESSAGE} from '../../../utility/constants';
 import {formatPaidFrom, paymentSourceKey} from '../../../domain/paymentSource';
@@ -192,11 +192,157 @@ const TagExpenses: FC = (): ReactElement => {
   const currentPrimary = primaryTag(expense);
   const paidLabel = formatPaidFrom(paidFrom || expense.paymentSource, paymentSources);
 
+  const summary = (
+    <Fade in={isTagModal} timeout={400}>
+      <div className="tag-expense-summary">
+        <Typography variant="subtitle1" className="tag-expense-vendor">
+          {vendorNames[0]}
+        </Typography>
+        {normalizeDescription(expense.description) && (
+          <div className="tag-expense-description-wrap">
+            <Typography
+              variant="body2"
+              className={`tag-expense-description${descriptionExpanded ? ' is-expanded' : ''}`}
+              data-testid="expense-description"
+            >
+              {normalizeDescription(expense.description)}
+            </Typography>
+            {(expense.description || '').trim().length > 120 && (
+              <button
+                type="button"
+                className="tag-expense-description-more"
+                onClick={() => setDescriptionExpanded((open) => !open)}
+              >
+                {descriptionExpanded ? 'less' : 'more'}
+              </button>
+            )}
+          </div>
+        )}
+        {
+          vendorNames[1] &&
+          <div className="d-flex justify-content-center">
+            <Typography variant="subtitle1" className="tag-expense-vendor-upi">
+              {vendorNames[1]}
+            </Typography>
+            <IconButton
+              aria-label="copy vendor name"
+              className="tag-expense-copy-vendor"
+              onClick={() => copyToClipboard(vendorNames[1])}
+              size="small"
+              sx={{padding: 'var(--space-xs)'}}
+            >
+              <ContentCopyIcon fontSize="small"/>
+            </IconButton>
+          </div>
+        }
+        <Typography variant="body2" className="tag-expense-date">
+          {getDateMonthTime(expense.date)}
+        </Typography>
+        <Typography variant="h5">
+          <span className="tag-expense-cost">₹{expense.cost}</span>
+        </Typography>
+        <Typography variant="caption">
+          <span className={`tag-expense-tag${currentPrimary ? ' tagged' : ''}`}>
+            {currentPrimary || 'untagged'}
+          </span>
+        </Typography>
+        {paidLabel && !(isDesktop && paymentSources.length > 0) && (
+          <Typography variant="body2" className="tag-expense-paid-from" data-testid="paid-from">
+            Paid from {paidLabel}
+          </Typography>
+        )}
+      </div>
+    </Fade>
+  );
+
+  const autoTagToggle = (
+    <Fade in={isTagModal} timeout={500}>
+      <div className="tag-expense-autotag">
+        <div className={`tag-expense-autotag-inner${autoTag ? ' active' : ''}`}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={autoTag}
+                onChange={() => setAutoTag(!autoTag)}
+                color="primary"
+              />
+            }
+            label="Auto tag future transactions"
+            sx={{mb: 0, width: '100%', justifyContent: 'center', ml: 0}}
+            style={{margin: 0, width: '100%'}}
+          />
+        </div>
+      </div>
+    </Fade>
+  );
+
+  const tagFields = (
+    <TagEditorFields
+      tagList={tagList}
+      legacyTagList={legacyTagList}
+      currentPrimaries={currentPrimary ? [currentPrimary] : []}
+      selectedPrimary={selectedPrimary}
+      extras={extras}
+      extraSuggestions={extraSuggestions}
+      description={description}
+      noteOpen={noteOpen}
+      hideNote={isDesktop}
+      onPrimaryChange={(tag) => {
+        setPrimaryError('');
+        setSelectedPrimary(tag);
+      }}
+      onExtrasChange={setExtras}
+      onDescriptionChange={setDescription}
+      onNoteOpen={() => setNoteOpen(true)}
+    />
+  );
+
+  const paidFromSelect = paymentSources.length > 0 && (
+    <PaymentSourceSelect
+      catalog={paymentSources}
+      value={paidFrom}
+      onChange={(source) => setPaidFrom(source ?? undefined)}
+    />
+  );
+
+  const errorAlert = primaryError && (
+    <Alert
+      severity="error"
+      sx={{mt: 'var(--space-md)', color: 'var(--text-primary)'}}
+    >
+      {primaryError}
+    </Alert>
+  );
+
+  const saveButton = (
+    <Button
+      variant="contained"
+      onClick={() => void onSaveExpense()}
+      disabled={saving}
+      className="tag-save-btn"
+      data-testid="tag-save"
+    >
+      {saving ? 'Saving…' : 'Save'}
+    </Button>
+  );
+
+  const closeButton = (
+    <Button
+      variant="outlined"
+      onClick={hideTagExpense}
+      disabled={saving}
+      className="tag-close-btn"
+    >
+      Close
+    </Button>
+  );
+
   return (
     <Dialog
       open={isTagModal}
       onClose={hideTagExpense}
-      maxWidth={isDesktop ? 'sm' : false}
+      className="tag-dialog"
+      maxWidth={isDesktop ? 'md' : false}
       fullWidth
       fullScreen={!isDesktop}
       slots={{
@@ -205,142 +351,41 @@ const TagExpenses: FC = (): ReactElement => {
       transitionDuration={350}
     >
       <DialogContent className="tag-expense-dialog-content">
-        <Fade in={isTagModal} timeout={400}>
-          <div className="tag-expense-summary">
-            <Typography variant="subtitle1" className="tag-expense-vendor">
-              {vendorNames[0]}
-            </Typography>
-            {normalizeDescription(expense.description) && (
-              <div className="tag-expense-description-wrap">
-                <Typography
-                  variant="body2"
-                  className={`tag-expense-description${descriptionExpanded ? ' is-expanded' : ''}`}
-                  data-testid="expense-description"
-                >
-                  {normalizeDescription(expense.description)}
-                </Typography>
-                {(expense.description || '').trim().length > 120 && (
-                  <button
-                    type="button"
-                    className="tag-expense-description-more"
-                    onClick={() => setDescriptionExpanded((open) => !open)}
-                  >
-                    {descriptionExpanded ? 'less' : 'more'}
-                  </button>
-                )}
-              </div>
-            )}
-            {
-              vendorNames[1] &&
-              <div className="d-flex justify-content-center">
-                <Typography variant="subtitle1" className="tag-expense-vendor-upi">
-                  {vendorNames[1]}
-                </Typography>
-                <IconButton
-                  aria-label="copy vendor name"
-                  className="tag-expense-copy-vendor"
-                  onClick={() => copyToClipboard(vendorNames[1])}
-                  size="small"
-                  sx={{padding: 'var(--space-xs)'}}
-                >
-                  <ContentCopyIcon fontSize="small"/>
-                </IconButton>
-              </div>
-            }
-            <Typography variant="body2" className="tag-expense-date">
-              {getDateMonthTime(expense.date)}
-            </Typography>
-            <Typography variant="h5">
-              <span className="tag-expense-cost">₹{expense.cost}</span>
-            </Typography>
-            <Typography variant="caption">
-              <span className={`tag-expense-tag${currentPrimary ? ' tagged' : ''}`}>
-                {currentPrimary || 'untagged'}
-              </span>
-            </Typography>
-            {paidLabel && (
-              <Typography variant="body2" className="tag-expense-paid-from" data-testid="paid-from">
-                Paid from {paidLabel}
-              </Typography>
-            )}
-          </div>
-        </Fade>
-
-        <Fade in={isTagModal} timeout={500}>
-          <div className="tag-expense-autotag">
-            <div className={`tag-expense-autotag-inner${autoTag ? ' active' : ''}`}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={autoTag}
-                    onChange={() => setAutoTag(!autoTag)}
-                    color="primary"
-                  />
-                }
-                label="Auto tag future transactions"
-                sx={{mb: 0, width: '100%', justifyContent: 'center', ml: 0}}
-                style={{margin: 0, width: '100%'}}
+        {isDesktop ? (
+          <div className="tag-dialog-grid">
+            <div className="tag-dialog-side">
+              {summary}
+              {paidFromSelect}
+              <TagNoteField
+                description={description}
+                noteOpen
+                onDescriptionChange={setDescription}
+                onNoteOpen={() => setNoteOpen(true)}
               />
+              {autoTagToggle}
+            </div>
+            <div className="tag-dialog-main">
+              {tagFields}
+              {errorAlert}
             </div>
           </div>
-        </Fade>
-
-        <Fade in={isTagModal} timeout={600}>
-          <div>
-            <TagEditorFields
-              tagList={tagList}
-              legacyTagList={legacyTagList}
-              currentPrimaries={currentPrimary ? [currentPrimary] : []}
-              selectedPrimary={selectedPrimary}
-              extras={extras}
-              extraSuggestions={extraSuggestions}
-              description={description}
-              noteOpen={noteOpen}
-              onPrimaryChange={(tag) => {
-                setPrimaryError('');
-                setSelectedPrimary(tag);
-              }}
-              onExtrasChange={setExtras}
-              onDescriptionChange={setDescription}
-              onNoteOpen={() => setNoteOpen(true)}
-            />
-            {paymentSources.length > 0 && (
-              <PaymentSourceSelect
-                catalog={paymentSources}
-                value={paidFrom}
-                onChange={(source) => setPaidFrom(source ?? undefined)}
-              />
-            )}
-            {primaryError && (
-              <Alert
-                severity="error"
-                sx={{mt: 'var(--space-md)', color: 'var(--text-primary)'}}
-              >
-                {primaryError}
-              </Alert>
-            )}
-          </div>
-        </Fade>
+        ) : (
+          <>
+            {summary}
+            {autoTagToggle}
+            <Fade in={isTagModal} timeout={600}>
+              <div>
+                {tagFields}
+                {paidFromSelect}
+                {errorAlert}
+              </div>
+            </Fade>
+          </>
+        )}
       </DialogContent>
 
       <DialogActions className="tag-expense-dialog-actions">
-        <Button
-          variant="contained"
-          onClick={() => void onSaveExpense()}
-          disabled={saving}
-          className="tag-save-btn"
-          data-testid="tag-save"
-        >
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-        <Button
-          variant="outlined"
-          onClick={hideTagExpense}
-          disabled={saving}
-          className="tag-close-btn"
-        >
-          Close
-        </Button>
+        {isDesktop ? <>{closeButton}{saveButton}</> : <>{saveButton}{closeButton}</>}
       </DialogActions>
     </Dialog>
   );

@@ -30,6 +30,32 @@ const uniqueUnlistedPrimaries = (currentPrimaries: string[], tagList: string[]):
   return result;
 };
 
+export const TagNoteField: FC<{
+  description: string;
+  noteOpen: boolean;
+  onDescriptionChange: (value: string) => void;
+  onNoteOpen: () => void;
+}> = ({description, noteOpen, onDescriptionChange, onNoteOpen}): ReactElement => (
+  <div className="tag-expense-note">
+    {!noteOpen && !description ? (
+      <Button variant="text" onClick={onNoteOpen} className="tag-note-toggle">
+        Add note
+      </Button>
+    ) : (
+      <TextField
+        label="Note"
+        multiline
+        minRows={2}
+        value={description}
+        onChange={(event) => onDescriptionChange(event.target.value)}
+        helperText={`${description.length}/${TAG_LIMITS.maxDescription}`}
+        inputProps={{maxLength: TAG_LIMITS.maxDescription}}
+        fullWidth
+      />
+    )}
+  </div>
+);
+
 export const TagEditorFields: FC<{
   tagList: string[];
   legacyTagList?: string[];
@@ -43,6 +69,7 @@ export const TagEditorFields: FC<{
   onExtrasChange: (extras: string[]) => void;
   onDescriptionChange: (value: string) => void;
   onNoteOpen: () => void;
+  hideNote?: boolean;
 }> = ({
   tagList,
   legacyTagList = [],
@@ -56,6 +83,7 @@ export const TagEditorFields: FC<{
   onExtrasChange,
   onDescriptionChange,
   onNoteOpen,
+  hideNote = false,
 }): ReactElement => {
   const isDesktop = useIsDesktop();
   const extraPrimaries = uniqueUnlistedPrimaries(currentPrimaries, tagList);
@@ -144,24 +172,14 @@ export const TagEditorFields: FC<{
           )}
         />
       </div>
-      <div className="tag-expense-note">
-        {!noteOpen && !description ? (
-          <Button variant="text" onClick={onNoteOpen} className="tag-note-toggle">
-            Add note
-          </Button>
-        ) : (
-          <TextField
-            label="Note"
-            multiline
-            minRows={2}
-            value={description}
-            onChange={(event) => onDescriptionChange(event.target.value)}
-            helperText={`${description.length}/${TAG_LIMITS.maxDescription}`}
-            inputProps={{maxLength: TAG_LIMITS.maxDescription}}
-            fullWidth
-          />
-        )}
-      </div>
+      {!hideNote && (
+        <TagNoteField
+          description={description}
+          noteOpen={noteOpen}
+          onDescriptionChange={onDescriptionChange}
+          onNoteOpen={onNoteOpen}
+        />
+      )}
     </div>
   );
 };
