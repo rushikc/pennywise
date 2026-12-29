@@ -68,6 +68,6 @@ In GitHub repo settings, change the Website field from `https://pennywise-static
 
 ## 8. Local aliases
 
-Copy `.firebaserc.example` to a local `.firebaserc` (gitignored) and set `personal` and `demo` to your project IDs, then `firebase login`.
+Copy `.firebaserc.example` to a local `.firebaserc` (gitignored) and set `default` and `demo` to your project IDs, then `firebase login`.
 
 OAuth authorized domains and JavaScript origins are not needed on the demo project. The demo has no sign-in.

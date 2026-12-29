@@ -14,4 +14,4 @@ When one complete set of changes is finished (a whole task or plan, not each edi
 
 Do not ship read-only work, plan-only edits, or anything the user asked to keep local.
 
-**Deploy:** pushing to `main` runs the demo-site GitHub Action (`deploy-demo.yml`) by itself. After a successful push, when the change touches shipped app code, hosting config or Firebase rules, also run `npm run deploy:personal` (builds, then `firebase deploy --project personal`). Docs, tests and tooling-only changes: push only.
+**Deploy:** pushing to `main` runs the demo-site GitHub Action (`deploy-demo.yml`) by itself. After a successful push, when the change touches shipped app code, hosting config or Firebase rules, also run `npm run deploy:hosting` (builds, then deploys Hosting to the `default` alias in `.firebaserc`). If `functions/` or Firebase rules changed, run `npm run deploy` instead (everything; functions need the Service Account User role). Docs, tests and tooling-only changes: push only.

@@ -96,27 +96,27 @@ Vite HMR is not a type-check, so run `npm run typecheck` before you push. The in
 Pull requests run [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), which runs `npm run lint`, `npm run docs:check`, `npm run typecheck`, `npm test`, and the functions tests plus `npm run lint --prefix functions`. Rules, migrate, and e2e tests are local-only.
 
 ### Firebase Deployment
-Local deploys use git-ignored `.firebaserc` aliases. Copy [`.firebaserc.example`](../.firebaserc.example) to `.firebaserc` and set `default` / `personal` to your project.
+Local deploys use git-ignored `.firebaserc` aliases. Copy [`.firebaserc.example`](../.firebaserc.example) to `.firebaserc` and set `default` to your project.
 
 1.  **Login to Firebase from the root folder**:
     ```bash
     firebase login
     ```
-2.  **Deploy the personal app** (functions, hosting, and Firestore rules/indexes after Terraform apply; see [infra/terraform/README.md](../infra/terraform/README.md)):
+2.  **Deploy the app** (functions, hosting, and Firestore rules/indexes after Terraform apply; see [infra/terraform/README.md](../infra/terraform/README.md)):
     ```bash
-    npm run deploy:personal
+    npm run deploy
     ```
-    Or `firebase deploy --project personal`. `firebase deploy` with no `--project` still uses the `default` alias. The functions predeploy step copies `shared/gcpNames.json` into `functions/shared/`, builds the TypeScript parsers, and lints the functions.
-3.  **Deploy only personal hosting**:
+    This runs `firebase deploy --project default`. The functions predeploy step copies `shared/gcpNames.json` into `functions/shared/`, builds the TypeScript parsers, and lints the functions.
+3.  **Deploy only hosting**:
     ```bash
-    npm run deploy:personal:hosting
+    npm run deploy:hosting
     ```
 
 ### CI/CD and demo deploy
 
 Every push to `main` (and `workflow_dispatch`) runs [`.github/workflows/deploy-demo.yml`](../.github/workflows/deploy-demo.yml). The `check` job runs `npm run lint`, `npm run typecheck`, and `npm test`. The `deploy` job builds a self-contained demo bundle (`npm run build:demo`), verifies it (`npm run verify:demo-bundle`), and deploys Hosting only with `firebase.demo.json`.
 
-`vite build --mode demo` sets `__DEMO_BUILD__`. That build blanks Firebase env keys, never initializes Firebase, Auth, Firestore, Functions, or Google Identity Services, hides `/login` and the Gmail card, and ships synthetic data from `src/demoData`. [`firebase.demo.json`](../firebase.demo.json) has only a `hosting` key, so a demo deploy cannot touch functions or Firestore. Screenshots live in `docs/assets` and are not part of the Vite build. Personal hosting (`firebase.json`) and the demo config both ignore `docs/**` and `bundle-analysis-report.html` in the upload. Demo builds do not generate that report.
+`vite build --mode demo` sets `__DEMO_BUILD__`. That build blanks Firebase env keys, never initializes Firebase, Auth, Firestore, Functions, or Google Identity Services, hides `/login` and the Gmail card, and ships synthetic data from `src/demoData`. [`firebase.demo.json`](../firebase.demo.json) has only a `hosting` key, so a demo deploy cannot touch functions or Firestore. Screenshots live in `docs/assets` and are not part of the Vite build. App hosting (`firebase.json`) and the demo config both ignore `docs/**` and `bundle-analysis-report.html` in the upload. Demo builds do not generate that report.
 
 Local preview:
 

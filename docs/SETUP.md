@@ -237,7 +237,7 @@ Here’s how you can install Node.js and npm on different operating systems. We 
 
   ![Create web app](assets/pics/ff2.png)
 
-  - Enter a nickname for your app (e.g., `hello-2a`). The "set up Firebase Hosting" checkbox can stay unchecked. Hosting is used (`npm run deploy:personal`); [`firebase.json`](../firebase.json) already configures it.
+  - Enter a nickname for your app (e.g., `hello-2a`). The "set up Firebase Hosting" checkbox can stay unchecked. Hosting is used (`npm run deploy`); [`firebase.json`](../firebase.json) already configures it.
   - Click **"Register app"**.
 
   ![Create web app](assets/pics/ff4.png)
