@@ -4,6 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {CssBaseline, ThemeProvider} from '@mui/material';
+import {ConfigProvider} from 'antd';
 import React, {Suspense, useEffect} from 'react';
 import {Navigate, Route, Routes} from 'react-router-dom';
 import {deleteLegacyFinanceIdb, FinanceIndexDB} from './api/FinanceIndexDB';
@@ -23,7 +24,7 @@ import {routes} from './routes';
 import Loading from './components/Loading';
 import AppLoadError from './components/AppLoadError';
 import {useIsDesktop} from './hooks/useIsDesktop';
-import {createAppTheme} from './styles/appTheme';
+import {createAntdTheme, createAppTheme} from './styles/appTheme';
 
 const LoginPage = (__DEMO_BUILD__ || IS_DEMO_BUILD)
   ? () => <Navigate to="/home" replace/>
@@ -85,31 +86,33 @@ const ThemedApp: React.FC = () => {
   }
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline/>
-      {isTagModal && <TagExpenses/>}
-      <DemoBanner/>
-      <Suspense fallback={<Loading />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage/>}/>
-          {routes.map((route) => (
-            <Route
-              key={route.key}
-              path={route.path}
-              element={
-                <AppShell>
-                  <route.component/>
-                </AppShell>
-              }
-            />
-          ))}
-          <Route path="/" element={<Navigate to="/home" replace/>}/>
-        </Routes>
-      </Suspense>
-      <ThemeManager/>
-      <AlertComponent/>
-      <BottomNavAuth/>
-    </ThemeProvider>
+    <ConfigProvider theme={createAntdTheme(appConfig.darkMode ? 'dark' : 'light')}>
+      <ThemeProvider theme={theme}>
+        <CssBaseline/>
+        {isTagModal && <TagExpenses/>}
+        <DemoBanner/>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage/>}/>
+            {routes.map((route) => (
+              <Route
+                key={route.key}
+                path={route.path}
+                element={
+                  <AppShell>
+                    <route.component/>
+                  </AppShell>
+                }
+              />
+            ))}
+            <Route path="/" element={<Navigate to="/home" replace/>}/>
+          </Routes>
+        </Suspense>
+        <ThemeManager/>
+        <AlertComponent/>
+        <BottomNavAuth/>
+      </ThemeProvider>
+    </ConfigProvider>
   );
 };
 

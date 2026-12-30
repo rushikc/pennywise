@@ -19,14 +19,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {chartColors, chartGrid, chartLine, chartStroke, phone} from '../../styles/designTokens';
-
-const gridColor = () => {
-  if (typeof document === 'undefined') {
-    return chartGrid;
-  }
-  return getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || chartGrid;
-};
+import {chartColors, chartLine, phone} from '../../styles/designTokens';
 
 interface LineGraphProps {
   data: {date: string; total: number | null}[];
@@ -36,6 +29,12 @@ interface PieGraphProps {
   data: {name: string; value: number; unlisted?: boolean}[];
   onSelectionToggle?: () => void;
 }
+
+const tooltipTheme = {
+  contentStyle: {background: 'var(--bg-card)', borderColor: 'var(--border-color)'},
+  itemStyle: {color: 'var(--text-primary)'},
+  labelStyle: {color: 'var(--text-primary)'},
+};
 
 const formatAxis = (value: number) => Math.round(value).toLocaleString('en-IN');
 
@@ -47,7 +46,7 @@ export const LineGraph: React.FC<LineGraphProps> = ({data}) => {
       ) : (
         <ResponsiveContainer width="100%" height={280}>
           <LineChart data={data} margin={{top: phone.space.sm, right: phone.space.md, left: 0, bottom: 0}}>
-            <CartesianGrid stroke={gridColor()} vertical={false}/>
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false}/>
             <XAxis dataKey="date" tick={{fontSize: phone.fontSize.subtext}} tickLine={false} axisLine={false}/>
             <YAxis
               tick={{fontSize: phone.fontSize.subtext}}
@@ -56,7 +55,10 @@ export const LineGraph: React.FC<LineGraphProps> = ({data}) => {
               width={48}
               tickFormatter={formatAxis}
             />
-            <Tooltip formatter={(value) => [`₹${formatAxis(Number(value))}`, 'Spent']}/>
+            <Tooltip
+              {...tooltipTheme}
+              formatter={(value) => [`₹${formatAxis(Number(value))}`, 'Spent']}
+            />
             <Line
               type="monotone"
               dataKey="total"
@@ -97,13 +99,14 @@ export const PieGraph: React.FC<PieGraphProps> = ({data, onSelectionToggle}) => 
               cy="50%"
               innerRadius={70}
               outerRadius={100}
-              stroke={chartStroke}
+              stroke="var(--bg-card)"
             >
               {data.map((entry, index) => (
                 <Cell key={entry.name} fill={chartColors[index % chartColors.length]}/>
               ))}
             </Pie>
             <Tooltip
+              {...tooltipTheme}
               formatter={(value, name, item) => {
                 const unlisted = Boolean((item?.payload as {unlisted?: boolean} | undefined)?.unlisted);
                 const label = unlisted ? `${name} (not in list)` : String(name);

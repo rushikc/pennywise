@@ -4,7 +4,8 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {createTheme, Theme} from '@mui/material/styles';
-import {brand, DESKTOP_MIN, desktop, phone} from './designTokens';
+import {theme as antdTheme, ThemeConfig} from 'antd';
+import {brand, darkSurface, DESKTOP_MIN, desktop, phone} from './designTokens';
 
 type FontSizeKey = 'h1' | 'h2' | 'title' | 'body' | 'subtext' | 'caption';
 
@@ -30,6 +31,7 @@ export const createAppTheme = (mode: 'light' | 'dark') => {
         main: mode === 'dark' ? brand.primaryOnDark : brand.primary,
         dark: brand.primaryHover,
       },
+      ...(mode === 'dark' && {background: {default: darkSurface.page}}),
     },
   });
 
@@ -47,3 +49,15 @@ export const createAppTheme = (mode: 'light' | 'dark') => {
     },
   });
 };
+
+export const createAntdTheme = (mode: 'light' | 'dark'): ThemeConfig => (mode === 'dark'
+  ? {
+    algorithm: antdTheme.darkAlgorithm,
+    token: {
+      colorBgContainer: darkSurface.card,
+      colorBgElevated: darkSurface.elevated,
+      colorBorder: darkSurface.border,
+      colorBorderSecondary: darkSurface.border,
+    },
+  }
+  : {algorithm: antdTheme.defaultAlgorithm});

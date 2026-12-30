@@ -78,5 +78,11 @@ export const chartColors = [
 ];
 
 export const chartLine = chartColors[0];
-export const chartGrid = '#f0f0f0';
-export const chartStroke = '#ffffff';
+
+// Mirrors the dark surface variables in theme.scss, for Ant Design.
+export const darkSurface = {
+  page: '#181a1b',
+  card: '#23272a',
+  elevated: '#2a3035',
+  border: '#3a4045',
+};

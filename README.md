@@ -67,10 +67,14 @@ Public demo: [https://pennywise-demo.web.app](https://pennywise-demo.web.app). I
 ### Demo mode
 Signed-out visitors, and signed-in users whose email is not on the allowlist, use this same app on mock data and see a "You're viewing demo data." banner. Only verified Google accounts with a document in the Firestore `allowedUsers` collection (document ID = lowercase email) can read live data. The Firestore security rules enforce this allowlist; no extra environment variable is needed.
 
-<!-- TODO: update screenshot -->
 ![APP](docs/assets/pics/app.png)
-<!-- TODO: update screenshot -->
 ![APP2](docs/assets/pics/app2.png)
+
+### Desktop
+
+![Desktop, light theme: Home, Insights, Budget and Profile](docs/assets/pics/desktop-light.png)
+
+![Desktop, dark theme: Home, Insights, Budget and Profile](docs/assets/pics/desktop-dark.png)
 
 ## Getting Started
 
