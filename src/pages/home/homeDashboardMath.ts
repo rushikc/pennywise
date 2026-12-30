@@ -5,6 +5,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {BudgetProgress, Expense} from '../../Types';
 import {displayTag, groupKey, primaryTag, tagListStatus} from '../../domain/tags';
+import {splitForStats} from '../../domain/exclusion';
 import {DateRange} from '../dataValidations';
 import {formatVendorName} from '../../utility/utility';
 
@@ -44,9 +45,11 @@ export const currentMonthExpenses = (expenses: Expense[], now = new Date()): Exp
 export const summarizeMonth = (
   expenses: Expense[],
   lists: {tagList?: string[]; legacyTagList?: string[]} = {},
+  excludedTags: string[] = [],
 ): DashboardSummary => {
-  const debits = expenses.filter((expense) => expense.costType === 'debit');
-  const credits = expenses.filter((expense) => expense.costType === 'credit');
+  const {included} = splitForStats(expenses, excludedTags);
+  const debits = included.filter((expense) => expense.costType === 'debit');
+  const credits = included.filter((expense) => expense.costType === 'credit');
   const spent = debits.reduce((sum, expense) => sum + Number(expense.cost), 0);
   const received = credits.reduce((sum, expense) => sum + Number(expense.cost), 0);
 
@@ -111,8 +114,9 @@ export interface RangeStats {
 
 export const daysForRange = (range: DateRange): number => RANGE_DAYS[range] ?? 1;
 
-export const rangeStats = (expenses: Expense[], days: number): RangeStats => {
-  const summary = summarizeMonth(expenses);
+/** `count` covers every listed expense; the money figures skip excluded tags. */
+export const rangeStats = (expenses: Expense[], days: number, excludedTags: string[] = []): RangeStats => {
+  const summary = summarizeMonth(expenses, {}, excludedTags);
   const safeDays = days > 0 ? days : 1;
   return {
     spent: summary.spent,

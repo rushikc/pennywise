@@ -165,8 +165,12 @@ describe('summarizeFilter and mutual exclusion', () => {
     })).toMatchObject({dateMode: 'period', period: '7d', months: []});
   });
 
-  it('resets the draft to 1 month, days, median, and all sources', () => {
-    expect(resetInsightsFilterDraft()).toEqual(DEFAULT_INSIGHTS_FILTER);
+  it('resets the draft to the current month, days, median, and all sources', () => {
+    expect(resetInsightsFilterDraft(Date.parse('2026-03-15T12:00:00+05:30'))).toEqual({
+      ...DEFAULT_INSIGHTS_FILTER,
+      dateMode: 'months',
+      months: [{year: 2026, month: 3}],
+    });
   });
 
   it('summarizes paid-from selection', () => {

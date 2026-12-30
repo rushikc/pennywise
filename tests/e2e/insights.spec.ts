@@ -122,7 +122,7 @@ test.describe('insights', () => {
     await expect(pets).toHaveAttribute('aria-pressed', String(before));
   });
 
-  test('excludes configured tags from Stats only', async ({app: page}) => {
+  test('excludes configured tags from totals', async ({app: page}) => {
     const thirtyDay = inRange(30);
     const withoutExcluded = rupees(sumCost(thirtyDay.filter((row) => !matchesExcluded(row, EXCLUDED))));
     const withoutLoanOnly = rupees(sumCost(thirtyDay.filter((row) => !matchesExcluded(row, ['loan', 'credit card repayment']))));
@@ -142,7 +142,7 @@ test.describe('insights', () => {
     await expect(excluded).toContainText('YASH TRANSFER');
 
     await page.goto('/setting-tags');
-    const yashSwitch = page.getByRole('checkbox', {name: /exclude yash from stats/i});
+    const yashSwitch = page.getByRole('checkbox', {name: /exclude yash from totals/i});
     await expect(yashSwitch).toBeChecked();
     await yashSwitch.click();
     await expect(yashSwitch).not.toBeChecked();

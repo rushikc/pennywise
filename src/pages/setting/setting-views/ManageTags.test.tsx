@@ -99,9 +99,9 @@ describe('ManageTags', () => {
     });
   });
 
-  it('writes excludedTags when Exclude from Stats is toggled', async () => {
+  it('writes excludedTags when Exclude from totals is toggled', async () => {
     const {store} = renderManageTags();
-    await userEvent.click(screen.getByRole('checkbox', {name: /exclude food from stats/i}));
+    await userEvent.click(screen.getByRole('checkbox', {name: /exclude food from totals/i}));
     expect(store.getState().expense.excludedTags).toEqual(['food']);
     expect(ExpenseAPI.updateTagConfig).toHaveBeenCalledWith({
       tagList: ['food', 'rent'],

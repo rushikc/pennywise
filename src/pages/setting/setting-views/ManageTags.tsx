@@ -161,13 +161,13 @@ const ManageTags: React.FC = () => {
                     <Switch
                       checked={excludedTags.some((item) => sameTag(item, tag))}
                       onChange={(event) => handleExcludeToggle(tag, event.target.checked)}
-                      inputProps={{'aria-label': `Exclude ${tag} from Stats`}}
+                      inputProps={{'aria-label': `Exclude ${tag} from totals`}}
                     />
                   }
                   label={
                     <span>
-                      <span className="manage-tags-exclude-label">Exclude from Stats</span>
-                      <span className="manage-tags-exclude-hint">Only Insights</span>
+                      <span className="manage-tags-exclude-label">Exclude from totals</span>
+                      <span className="manage-tags-exclude-hint">Home, Budgets, Insights</span>
                     </span>
                   }
                 />

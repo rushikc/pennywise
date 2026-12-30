@@ -12,6 +12,7 @@ interface PhoneStatsHeaderProps {
   expenses: Expense[];
   rangeLabel: string;
   days: number;
+  excludedTags?: string[];
 }
 
 const formatRupees = (amount: number): string => {
@@ -20,8 +21,8 @@ const formatRupees = (amount: number): string => {
   return rounded < 0 ? `-${body}` : body;
 };
 
-const PhoneStatsHeader: React.FC<PhoneStatsHeaderProps> = ({expenses, rangeLabel, days}) => {
-  const stats = rangeStats(expenses, days);
+const PhoneStatsHeader: React.FC<PhoneStatsHeaderProps> = ({expenses, rangeLabel, days, excludedTags}) => {
+  const stats = rangeStats(expenses, days, excludedTags);
   const countLabel = stats.count === 1 ? '1 expense' : `${stats.count} expenses`;
 
   return (

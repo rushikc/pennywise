@@ -5,6 +5,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import dayjs from 'dayjs';
 import {Budget, BudgetProgress, Expense, MonthYear} from '../../Types';
+import {splitForStats} from '../../domain/exclusion';
 import {primaryTag} from '../../domain/tags';
 
 export const filterExpensesByMonth = (expenses: Expense[], monthYear: MonthYear): Expense[] => {
@@ -14,16 +15,21 @@ export const filterExpensesByMonth = (expenses: Expense[], monthYear: MonthYear)
   });
 };
 
-export const calculateBudgetProgress = (expenses: Expense[], budgets: Budget[]): BudgetProgress[] => {
+export const calculateBudgetProgress = (
+  expenses: Expense[],
+  budgets: Budget[],
+  excludedTags: string[] = [],
+): BudgetProgress[] => {
+  const {included} = splitForStats(expenses, excludedTags);
   return budgets.map(budget => {
     let spent: number;
 
     if (budget.tagList.includes('All')) {
-      spent = expenses
+      spent = included
         .filter(expense => expense.costType === 'debit')
         .reduce((sum, expense) => sum + expense.cost, 0);
     } else {
-      spent = expenses
+      spent = included
         .filter(expense => expense.costType === 'debit')
         .filter(expense => {
           const primary = primaryTag(expense);

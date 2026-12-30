@@ -5,6 +5,7 @@ import {ExpenseAPI} from '../api/ExpenseAPI';
 import {getDataMode} from './login/dataMode';
 import {setAppLoadError, setBudgetList, setExpenseState, setPaymentSources, setTagConfig} from '../store/expenseActions';
 import {displayTag, groupKey, primaryTag, readTags, tagListStatus} from '../domain/tags';
+import {isExcludedFromStats} from '../domain/exclusion';
 import {matchesPaymentSourceFilter, migratePaymentSourceCatalog} from '../domain/paymentSource';
 
 // Define date range options
@@ -204,6 +205,7 @@ export const groupExpenses = (
   expenses: Expense[],
   selectedGroupBy: GroupByOption,
   lists: {tagList?: string[]; legacyTagList?: string[]} = {},
+  excludedTags: string[] = [],
 ): GroupedExpenses => {
   if (expenses.length === 0) {
     return {};
@@ -270,7 +272,9 @@ export const groupExpenses = (
     }
 
     grouped[key].expenses.push(expense);
-    grouped[key].totalAmount += expense.costType === 'debit' ? -Number(expense.cost) : Number(expense.cost);
+    if (!isExcludedFromStats(expense, excludedTags)) {
+      grouped[key].totalAmount += expense.costType === 'debit' ? -Number(expense.cost) : Number(expense.cost);
+    }
   });
 
   return grouped;

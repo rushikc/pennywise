@@ -5,7 +5,7 @@ All notable changes are summarized here. The version in `package.json` is 1.1.0.
 ## [Unreleased]
 
 - Insights uses one filter popup (Period, Group by, Statistic, Paid from). Period combines presets and specific months; stats apply after Apply.
-- Insights can exclude selected tags (`config/tags.excludedTags`; defaults `loan`, `credit card repayment`, `yash`). Home and Budgets still count those expenses.
+- Insights can exclude selected tags (`config/tags.excludedTags`; defaults `loan`, `credit card repayment`, `yash`). Home and Budget totals leave them out too; Home still lists them.
 - Gmail ingest sends every bank-matched email to Gemini once for the full expense JSON including tags. Regex parsing is removed. Non-transactions are marked ignored and not retried; parse failures leave no marker so the sweep retries.
 - Gmail ingest normalises bracketed and masked UPI vendors. Maintenance scripts can rewrite stored vendors and retag empty expenses from vendor–tag maps (dry-run first).
 - Existing devices pick up imported budgets and vendor tags on the next load via `SYNC_RESET_VERSION`, or from Settings → Reload Data → Reload all data.

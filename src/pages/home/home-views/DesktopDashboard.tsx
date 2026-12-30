@@ -50,15 +50,15 @@ const TagList: React.FC<{tags: TagShare[]}> = ({tags}) => (
 );
 
 const DesktopDashboard: React.FC = () => {
-  const {expenseList, budgetList, tagList, legacyTagList} = useSelector(selectExpense);
+  const {expenseList, budgetList, tagList, legacyTagList, excludedTags} = useSelector(selectExpense);
   const monthExpenses = useMemo(() => currentMonthExpenses(expenseList), [expenseList]);
   const summary = useMemo(
-    () => summarizeMonth(monthExpenses, {tagList, legacyTagList}),
-    [monthExpenses, tagList, legacyTagList],
+    () => summarizeMonth(monthExpenses, {tagList, legacyTagList}, excludedTags),
+    [monthExpenses, tagList, legacyTagList, excludedTags],
   );
   const alerts = useMemo(
-    () => budgetAlerts(calculateBudgetProgress(monthExpenses, budgetList)),
-    [monthExpenses, budgetList],
+    () => budgetAlerts(calculateBudgetProgress(monthExpenses, budgetList, excludedTags)),
+    [monthExpenses, budgetList, excludedTags],
   );
 
   return (

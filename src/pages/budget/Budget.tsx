@@ -26,7 +26,7 @@ import {calculateBudgetProgress, filterExpensesByMonth} from './budgetMath';
 
 const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
 
-  const {expenseList, budgetList, isAppLoading} = useSelector(selectExpense);
+  const {expenseList, budgetList, excludedTags, isAppLoading} = useSelector(selectExpense);
   const isDesktop = useIsDesktop();
   const [selectedMonth, setSelectedMonth] = useState<MonthYear | null>(null);
   const [budgetProgress, setBudgetProgress] = useState<BudgetProgress[]>([]);
@@ -92,13 +92,13 @@ const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
   useEffect(() => {
     if (budgetList.length > 0 && selectedMonth) {
       const filtered = filterExpensesByMonth(expenseList, selectedMonth);
-      const progress = calculateBudgetProgress(filtered, budgetList);
+      const progress = calculateBudgetProgress(filtered, budgetList, excludedTags);
       setBudgetProgress(progress);
     } else {
       setBudgetProgress([]);
     }
     setLoading(false);
-  }, [expenseList, budgetList, selectedMonth]);
+  }, [expenseList, budgetList, excludedTags, selectedMonth]);
 
   const toggleFilters = () => {
     setShowFilters(!showFilters);
@@ -147,7 +147,7 @@ const BudgetPage: FC<Record<string, never>> = (): ReactElement => {
     // Recalculate budget progress with the updated budget list and current expenses
     if (budgetList.length > 0 && selectedMonth) {
       const filtered = filterExpensesByMonth(expenseList, selectedMonth);
-      const progress = calculateBudgetProgress(filtered, budgetList);
+      const progress = calculateBudgetProgress(filtered, budgetList, excludedTags);
       setBudgetProgress(progress);
     }
 

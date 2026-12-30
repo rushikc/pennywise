@@ -42,7 +42,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 
 On read, `loan` and `credit card repayment` are appended to `tagList` if they are absent. `yash` is not invented on live lists.
 
-`excludedTags` is **Stats-only**. An expense is excluded from Insights when **any** of its tags (`readTags`, including legacy `tag`) matches a name in the list (`sameTag`, case-insensitive). Home (including day-group totals and the header), Budgets, and the public API do not read this list.
+`excludedTags` removes expenses from totals. An expense matches when **any** of its tags (`readTags`, including legacy `tag`) is in the list (`sameTag`, case-insensitive). Insights omits matches from its figures and lists them separately. Home keeps them in the list but leaves them out of the header, day-group, and dashboard totals. Budgets leave them out of spend. The public API does not read this list.
 
 Deleting a tag in Settings moves the stored spelling to `legacyTagList` (suggestion-only; expenses keep that primary). Adding a name that is already retired restores it to `tagList`.
 
@@ -77,7 +77,7 @@ Stored vendors are normalised (brackets and `UPI:` labels stripped, name then id
 
 ## Filters, charts, Insights
 
-Grouping, dashboard tag totals, Insights, and budgets use the **primary** tag via `groupKey` / `displayTag` (and case-insensitive budget matching). Insights first drops expenses that match `excludedTags` on **any** tag. Search matches vendor, cost, **any** tag, and description. Export keeps `Tag` as the display primary (or `Untagged`) and adds `Extra tags` and `Description`.
+Grouping, dashboard tag totals, Insights, and budgets use the **primary** tag via `groupKey` / `displayTag` (and case-insensitive budget matching). Home totals, Insights, and budgets first drop expenses that match `excludedTags` on **any** tag. Search matches vendor, cost, **any** tag, and description. Export keeps `Tag` as the display primary (or `Untagged`) and adds `Extra tags` and `Description`.
 
 ## Local enrichment process (external)
 

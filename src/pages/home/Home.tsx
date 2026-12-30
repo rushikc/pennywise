@@ -81,7 +81,7 @@ declare global {
 
 const Home: FC<Record<string, never>> = (): ReactElement => {
   const isDesktop = useIsDesktop();
-  const {expenseList, isAppLoading, tagList, legacyTagList, paymentSources} = useSelector(selectExpense);
+  const {expenseList, isAppLoading, tagList, legacyTagList, excludedTags, paymentSources} = useSelector(selectExpense);
   const [applied, setApplied] = useState<HomeFilter>(
     () => readStoredFilter(HOME_FILTER_STORAGE_KEY, normalizeHomeFilter),
   );
@@ -317,7 +317,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
       return;
     }
 
-    const grouped = groupExpenses(filteredExpenses, selectedGroupBy, {tagList, legacyTagList});
+    const grouped = groupExpenses(filteredExpenses, selectedGroupBy, {tagList, legacyTagList}, excludedTags);
 
     // console.log('Grouped Expenses:', grouped);
     // Initialize collapsed state for new groups
@@ -335,7 +335,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
       setIsRegrouping(false);
     }, 300);
 
-  }, [filteredExpenses, selectedGroupBy, selectedSortBy, tagList, legacyTagList]);
+  }, [filteredExpenses, selectedGroupBy, selectedSortBy, tagList, legacyTagList, excludedTags]);
 
   // Exit selection mode when search term changes
   useEffect(() => {
@@ -536,6 +536,7 @@ const Home: FC<Record<string, never>> = (): ReactElement => {
           <>
             <PhoneStatsHeader
               expenses={dateFilteredExpenses}
+              excludedTags={excludedTags}
               rangeLabel={periodSubtitle(applied)}
               days={calendarDayCount(applied, nowMs, dateFilteredExpenses)}
             />

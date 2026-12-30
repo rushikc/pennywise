@@ -6,6 +6,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {Budget} from '../../Types';
 import {makeExpense} from '../../testUtils';
 import {calculateBudgetProgress} from '../budget/budgetMath';
+import {groupExpenses} from '../dataValidations';
 import {budgetAlerts, currentMonthExpenses, daysForRange, rangeStats, summarizeMonth} from './homeDashboardMath';
 
 const now = new Date('2026-10-11T12:00:00+05:30');
@@ -135,16 +136,35 @@ describe('budgetAlerts', () => {
   });
 });
 
-describe('excluded tags stay in Home math', () => {
+describe('excluded tags in Home and Budget math', () => {
   const rows = [
     makeExpense({id: 'loan', cost: 15000, costType: 'debit', tags: ['loan']}),
-    makeExpense({id: 'yash', cost: 500, costType: 'debit', tags: ['yash']}),
-    makeExpense({id: 'food', cost: 80, costType: 'debit', tags: ['food']}),
+    makeExpense({id: 'yash', cost: 500, costType: 'credit', tags: ['yash']}),
+    makeExpense({id: 'food', cost: 80, costType: 'debit', tags: ['food', 'Loan']}),
+    makeExpense({id: 'tea', cost: 20, costType: 'debit', tags: ['food']}),
   ];
+  const excluded = ['loan', 'yash'];
 
-  it('includes loan and yash in summarizeMonth and rangeStats', () => {
-    expect(summarizeMonth(rows).spent).toBe(15580);
-    expect(rangeStats(rows, 7).spent).toBe(15580);
-    expect(rangeStats(rows, 7).count).toBe(3);
+  it('leaves them out of totals but still counts the listed expenses', () => {
+    const summary = summarizeMonth(rows, {}, excluded);
+    expect(summary.spent).toBe(20);
+    expect(summary.received).toBe(0);
+    expect(summary.topVendors.map((vendor) => vendor.amount)).toEqual([20]);
+    expect(rangeStats(rows, 2, excluded)).toEqual({spent: 20, received: 0, net: -20, count: 4, avgPerDay: 10});
+  });
+
+  it('leaves them out of budget spend, including the All budget', () => {
+    const progress = calculateBudgetProgress(rows, [budget('Total', 100, 'All')], excluded);
+    expect(progress[0].spent).toBe(20);
+  });
+
+  it('keeps them in the day group without adding them to its total', () => {
+    const [group] = Object.values(groupExpenses(rows, 'days', {}, excluded));
+    expect(group.expenses).toHaveLength(4);
+    expect(group.totalAmount).toBe(-20);
+  });
+
+  it('counts everything when no tags are excluded', () => {
+    expect(summarizeMonth(rows).spent).toBe(15100);
   });
 });
