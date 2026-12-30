@@ -535,8 +535,7 @@ describe('processConnectedUser history 404', () => {
   });
 
   it('is a cheap no-op when history has no messageAdded entries', async () => {
-    const db = collectionStore();
-    db.docs.set('users/u1/private/gmail', {status: 'connected', historyId: '5'});
+    const db = connectedDb();
     const fetchImpl = async (url) => {
       if (String(url).includes('/history')) {
         return {ok: true, json: async () => ({historyId: '6', history: [{messages: [{id: 'read-only'}]}]})};
@@ -593,6 +592,36 @@ describe('processConnectedUser history 404', () => {
     assert.equal(result.created, 0);
     assert.equal(urls.some((href) => href.includes('format=full')), false);
   });
+});
+
+describe('processConnectedUser without banks', () => {
+  for (const [name, banks] of [
+    ['no bank config', null],
+    ['only blank match strings', [{displayName: 'HDFC', matchStrings: [' ']}]],
+  ]) {
+    it(`leaves the backfill and cursor untouched with ${name}`, async () => {
+      const db = connectedDb({gmail: {backfillAfterMs: 1, backfillPageToken: null}});
+      if (banks) {
+        db.docs.set('users/u1/config/emailParseBanks', {banks});
+      } else {
+        db.docs.delete('users/u1/config/emailParseBanks');
+      }
+      const before = {...db.docs.get('users/u1/private/gmail')};
+      const result = await processConnectedUser({
+        db,
+        uid: 'u1',
+        accessToken: 'at',
+        geminiKey: 'unused',
+        fetchImpl: async (url) => {
+          throw new Error(`unexpected ${url}`);
+        },
+        nowMs: 50,
+      });
+      assert.equal(result.skipped, true);
+      assert.equal(result.processed, 0);
+      assert.deepEqual(db.docs.get('users/u1/private/gmail'), before);
+    });
+  }
 });
 
 describe('processConnectedUser fetch errors', () => {

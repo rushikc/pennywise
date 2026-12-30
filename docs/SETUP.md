@@ -371,7 +371,7 @@ To interact with Firebase services from your terminal, you need to install the F
 4. Put `REACT_APP_GOOGLE_OAUTH_CLIENT_ID` in the app `.env`. Copy [functions/.env.example](../functions/.env.example) to `functions/.env` and set `GOOGLE_OAUTH_CLIENT_ID` there.
 5. Add the OAuth client secret, Gemini API key, and API token **digests** as secret versions (commands in [infra/terraform/README.md](../infra/terraform/README.md) and [docs/API.md](API.md)). Rebuild the web app with `npm run build`, then run `firebase deploy`. It deploys the functions (`connectGmail`, `disconnectGmail`, `onGmailPush`, `hourlyGmailSweep`, `pennywiseApi`) and creates the Pub/Sub trigger subscription and the hourly scheduler job. Set `PENNYWISE_API_OWNER_EMAIL` in `functions/.env` before deploying `pennywiseApi`.
 6. Deploy or paste `firestore.rules`. Create `allowedUsers/{lowercase-email}` for each family member.
-7. Sign in, open Settings, and **Connect Gmail**. The first connection imports matching bank mail from the last 30 days in the background.
+7. Sign in, open Settings, and **Connect Gmail**. The first connection imports matching bank mail from the last 30 days in the background. Import waits until at least one bank is added under **Settings → Banks**.
 
 ### Existing install / upgrade
 

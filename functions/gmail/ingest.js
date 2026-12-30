@@ -157,6 +157,11 @@ async function loadUserBanks(db, uid) {
   return Array.isArray(snap.data().banks) ? snap.data().banks : [];
 }
 
+function hasMatchStrings(banks) {
+  return banks.some((bank) => ((bank && bank.matchStrings) || [])
+    .some((phrase) => String(phrase).trim()));
+}
+
 async function loadVendorTags(db, uid) {
   const snap = await db.collection(`users/${uid}/vendorTag`).get();
   const tags = [];
@@ -521,6 +526,11 @@ async function processConnectedUser({
     return {processed: 0, skipped: true, ...stats};
   }
   const banks = await loadUserBanks(db, uid);
+  // With nothing to match, a run would page past the backfill and move the
+  // cursor over mail it never imported. Wait until the user adds a bank.
+  if (!hasMatchStrings(banks)) {
+    return {processed: 0, created: 0, skipped: true, ...stats};
+  }
   const vendorTags = await loadVendorTags(db, uid);
   const tagList = await loadUserTagList(db, uid);
   const startedHistoryId = cursor.historyId;

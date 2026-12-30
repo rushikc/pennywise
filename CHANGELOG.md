@@ -4,6 +4,7 @@ All notable changes are summarized here. The version in `package.json` is 1.1.0.
 
 ## [Unreleased]
 
+- Gmail import waits until at least one bank is configured, so connecting Gmail before adding banks no longer skips the 30-day backfill.
 - Expenses have an optional `share` (0 to 1) for group bills. The original amount stays visible, and every total, budget and chart counts only your share. The write API reads and writes it.
 - All totals and excluded-tag filtering run through shared methods. The Insights "vs prior" figure now respects the Paid-from filter, and Top vendors merges names that differ only in letter case.
 - Insights uses one filter popup (Period, Group by, Statistic, Paid from). Period combines presets and specific months; stats apply after Apply.

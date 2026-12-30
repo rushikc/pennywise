@@ -241,6 +241,9 @@ describe('runHourlySweep', () => {
       email: 'ok@example.com',
       gmail: {status: 'connected', historyId: '5'},
     }]);
+    db.docs.set('users/u-ok/config/emailParseBanks', {
+      banks: [{displayName: 'HDFC', matchStrings: ['HDFC Bank']}],
+    });
     const watches = [];
     const tokenStore = {
       readRefreshToken: async () => 'rt-u-ok',
