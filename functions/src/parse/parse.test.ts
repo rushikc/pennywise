@@ -197,7 +197,7 @@ describe('email header helpers', () => {
   });
 
   it('extracts username before @, and empty for invalid input', () => {
-    assert.equal(extractUsername('RUSHI743@gmail.com'), 'rushi743');
+    assert.equal(extractUsername('SAMPLE123@example.com'), 'sample123');
     assert.equal(extractUsername('nonesuch'), 'nonesuch');
     assert.equal(extractUsername(null), '');
   });
