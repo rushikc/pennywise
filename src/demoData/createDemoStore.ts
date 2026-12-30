@@ -10,7 +10,6 @@ import {BUDGET_LIST} from './budgetList';
 import {GET_LATEST_EXPENSE} from './expenseFunctions';
 import {SAMPLE_BANKS} from './sampleBanks';
 import {SAMPLE_PAYMENT_SOURCES} from './samplePaymentSources';
-import {DEFAULT_EXCLUDED_TAGS} from '../domain/exclusion';
 import {TAG_LIST} from './tagList';
 import {PENDING_PAIRS} from './pendingPairs';
 import {VendorTags} from './vendorTag';
@@ -54,7 +53,7 @@ export const createDemoStore = (): DemoStore => {
     budgets: JSONCopy(BUDGET_LIST),
     tags: JSONCopy(TAG_LIST),
     legacyTags: [],
-    excludedTags: JSONCopy(DEFAULT_EXCLUDED_TAGS),
+    excludedTags: ['loan', 'credit card repayment', 'yash'],
     vendorTags: JSONCopy(VendorTags),
     bankConfig: {
       enableUpi: false,

@@ -6,8 +6,6 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import {TagConfig} from '../Types';
 import {readTags, sameTag} from './tags';
 
-export const DEFAULT_EXCLUDED_TAGS = ['loan', 'credit card repayment', 'yash'];
-
 const ENSURED_TAG_LIST = ['loan', 'credit card repayment'];
 
 type Tagged = {
@@ -24,7 +22,7 @@ const asStringList = (raw: unknown): string[] => {
 
 export const normalizeExcludedTags = (raw: unknown): string[] => {
   if (!Array.isArray(raw)) {
-    return [...DEFAULT_EXCLUDED_TAGS];
+    return [];
   }
   const seen = new Set<string>();
   const result: string[] = [];

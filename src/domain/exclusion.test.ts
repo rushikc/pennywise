@@ -5,7 +5,6 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {makeExpense} from '../testUtils';
 import {
-  DEFAULT_EXCLUDED_TAGS,
   isExcludedFromStats,
   normalizeExcludedTags,
   resolveTagConfig,
@@ -14,9 +13,9 @@ import {
 } from './exclusion';
 
 describe('normalizeExcludedTags', () => {
-  it('uses defaults when the field is missing or not an array', () => {
-    expect(normalizeExcludedTags(undefined)).toEqual(DEFAULT_EXCLUDED_TAGS);
-    expect(normalizeExcludedTags('loan')).toEqual(DEFAULT_EXCLUDED_TAGS);
+  it('excludes nothing when the field is missing or not an array', () => {
+    expect(normalizeExcludedTags(undefined)).toEqual([]);
+    expect(normalizeExcludedTags('loan')).toEqual([]);
   });
 
   it('keeps an explicit empty list', () => {
@@ -36,7 +35,7 @@ describe('resolveTagConfig', () => {
     expect(resolveTagConfig({tagList: ['food']})).toEqual({
       tagList: ['food', 'loan', 'credit card repayment'],
       legacyTagList: [],
-      excludedTags: DEFAULT_EXCLUDED_TAGS,
+      excludedTags: [],
     });
   });
 

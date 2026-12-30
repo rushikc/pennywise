@@ -38,7 +38,7 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 { "tagList": ["food", "rent"], "legacyTagList": ["alcohol", "tech"], "excludedTags": ["loan", "credit card repayment", "yash"] }
 ```
 
-`legacyTagList` is optional on read and defaults to `[]`. `excludedTags` is optional on read: missing or a non-array uses `loan`, `credit card repayment`, and `yash`. An explicit `[]` means the user cleared the list. Writes must include `tagList`, `legacyTagList`, and `excludedTags` so a full-document set cannot drop a field.
+`legacyTagList` is optional on read and defaults to `[]`. `excludedTags` is optional on read: missing or a non-array means nothing is excluded. The list lives only in Firestore. Writes must include `tagList`, `legacyTagList`, and `excludedTags` so a full-document set cannot drop a field.
 
 On read, `loan` and `credit card repayment` are appended to `tagList` if they are absent. `yash` is not invented on live lists.
 
