@@ -63,3 +63,6 @@ infra/terraform/.terraform.lock.hcl.bak
 /test-results/
 /build-e2e/
 /blob-report/
+
+# Local scratch files (screenshots, shots)
+/tmp/
