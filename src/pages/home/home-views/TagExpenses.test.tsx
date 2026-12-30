@@ -344,3 +344,20 @@ describe('TagExpenses', () => {
   });
 });
 
+
+describe('TagExpenses share', () => {
+  it('writes only the share when a preset is picked, and clears it with Full', async () => {
+    jest.mocked(ExpenseAPI.updateExpense).mockReset();
+    jest.mocked(ExpenseAPI.updateExpense).mockResolvedValue({} as never);
+    const store = configureStore({reducer: {expense: expenseReducer}});
+    store.dispatch(expenseSlice.actions.setTagExpense(makeExpense({cost: 800, share: 0.5})));
+    render(
+      <Provider store={store}>
+        <TagExpenses/>
+      </Provider>,
+    );
+    await userEvent.click(await screen.findByRole('button', {name: 'Share Full'}));
+    await userEvent.click(screen.getByRole('button', {name: /save/i}));
+    expect(jest.mocked(ExpenseAPI.updateExpense).mock.calls[0][1]).toEqual({share: null});
+  });
+});

@@ -39,6 +39,7 @@ import {
 } from '../domain/tags';
 import {migratePaymentSourceCatalog} from '../domain/paymentSource';
 import {resolveTagConfig} from '../domain/exclusion';
+import {normalizeShare} from '../domain/share';
 import {isHiddenDuplicate} from './duplicateLogic';
 import type {ClientUserCollection} from './firestorePaths';
 import {userCollectionSegments, userDocSegments} from './firestorePaths';
@@ -351,6 +352,12 @@ export class LiveExpenseAPI {
       expense.operation = operation;
       expense.id = key;
       Object.assign(expense, withTags(expense, readTags(expense)));
+      const share = normalizeShare(expense.share);
+      if (share === undefined) {
+        delete expense.share;
+      } else {
+        expense.share = share;
+      }
 
       const docRef = userDoc('expense', key);
       if (persisted) {
@@ -367,6 +374,9 @@ export class LiveExpenseAPI {
         };
         if (Object.prototype.hasOwnProperty.call(_expense, 'description')) {
           patch.description = normalizeDescription(_expense.description) ?? deleteField();
+        }
+        if (Object.prototype.hasOwnProperty.call(_expense, 'share')) {
+          patch.share = share ?? deleteField();
         }
         await setDoc(docRef, patch, {merge: true});
       } else {

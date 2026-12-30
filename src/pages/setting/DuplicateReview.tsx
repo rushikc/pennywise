@@ -27,6 +27,7 @@ import {formatVendorName, sortByKey} from '../../utility/utility';
 import {setExpenseList} from '../../store/expenseActions';
 import {createTimedAlert} from '../../store/alertActions';
 import './setting-views/settingViews.scss';
+import YourShare from '../../components/YourShare';
 
 const formatExpenseDate = (dateMs: number): string =>
   new Date(dateMs).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'});
@@ -43,6 +44,7 @@ const ExpenseCard: React.FC<{label: string; expense: DuplicateCandidatePair['kee
     <Typography variant="body2" color="text.secondary">
       ₹{expense.cost.toLocaleString('en-IN')} · {expense.type}
     </Typography>
+    <YourShare expense={expense}/>
     <Typography variant="caption" display="block" sx={{mt: 'var(--space-sm)'}}>
       {formatExpenseDate(expense.date)}
     </Typography>

@@ -3,7 +3,7 @@ MIT License
 Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Chip, Container, IconButton, Tooltip} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import FilterListIcon from '@mui/icons-material/FilterList';
@@ -14,12 +14,10 @@ import {sortByKey} from '../../utility/utility';
 import {exportAsCSV, exportAsXLSX} from './exportReport';
 import {LineGraph, PieGraph} from './Graph';
 import Loading from '../../components/Loading';
-import {GroupByOption} from '../dataValidations';
 import '../home/Home.scss';
 import './Insights.scss';
 import {useSelector} from 'react-redux';
 import {Expense} from '../../Types';
-import {displayTag, groupKey, primaryTag} from '../../domain/tags';
 import {
   applyInsightsFilter,
   cloneInsightsFilter,
@@ -39,19 +37,16 @@ import {
   dailyFigure,
   dailyTrend,
   distributionSlices,
-  expensesForFilter,
   formatInr,
   hasNamedPaymentSources,
   paymentSourceBreakdown,
   monthlyFigure,
   periodChange,
-  sumCost,
   topVendors,
 } from './insightsMath';
 import type {VendorRow} from './insightsMath';
 import {vendorTableBodyHeight, vendorTableColumns} from './vendorTable';
-import {splitForStats} from '../../domain/exclusion';
-import {filterExpensesByPaymentSource} from '../dataValidations';
+import {selectStatsExpenses, sumSpend} from '../../domain/spend';
 import {formatPaidFrom, visiblePaymentSources} from '../../domain/paymentSource';
 import ExcludedExpenses from './ExcludedExpenses';
 import FilterPopup from '../../components/filters/FilterPopup';
@@ -92,23 +87,15 @@ const Insights: React.FC = () => {
   }, []);
 
   const ranges = useMemo(() => resolveDateRanges(applied, nowMs), [applied, nowMs]);
-  const filtered = useMemo(
-    () => expensesForFilter(expenses, applied, nowMs),
-    [expenses, applied, nowMs],
-  );
-  const {included: includedAll, excluded} = useMemo(
-    () => splitForStats(filtered, excludedTags),
-    [filtered, excludedTags],
-  );
-  const included = useMemo(
-    () => filterExpensesByPaymentSource(includedAll, applied.paymentSourceKeys),
-    [includedAll, applied.paymentSourceKeys],
+  const {included, excluded} = useMemo(
+    () => selectStatsExpenses(expenses, {excludedTags, ranges, paymentSourceKeys: applied.paymentSourceKeys}),
+    [expenses, excludedTags, ranges, applied.paymentSourceKeys],
   );
   const includedAllDates = useMemo(
-    () => splitForStats(expenses, excludedTags).included,
-    [expenses, excludedTags],
+    () => selectStatsExpenses(expenses, {excludedTags, paymentSourceKeys: applied.paymentSourceKeys}).included,
+    [expenses, excludedTags, applied.paymentSourceKeys],
   );
-  const spending = sumCost(included);
+  const spending = sumSpend(included);
   const daily = dailyFigure(included, applied, applied.statistic);
   const monthly = monthlyFigure(included, applied, applied.statistic);
   const change = periodChange(includedAllDates, applied);
@@ -131,69 +118,20 @@ const Insights: React.FC = () => {
   const figureWord = applied.statistic === 'average' ? 'average' : 'median';
   const summaryLabel = summarizeFilter(applied);
 
-  const getCostRange = useCallback((cost: number): string => {
-    if (cost <= 100) return '₹0-₹100';
-    if (cost <= 500) return '₹100-₹500';
-    if (cost <= 1000) return '₹500-₹1000';
-    return '₹1000+';
-  }, []);
-
-  const getAvailableItems = useCallback((rows: Expense[], groupBy: GroupByOption): string[] => {
-    if (groupBy === 'days') return [];
-
-    const getGroupMeta = (expense: Expense): {key: string; label: string} => {
-      if (groupBy === 'vendor') {
-        return {key: (expense.vendor || '').toLowerCase(), label: expense.vendor};
-      }
-      if (groupBy === 'tags') {
-        const primary = primaryTag(expense);
-        return {
-          key: groupKey(primary) || 'untagged',
-          label: primary
-            ? (displayTag(primary, tagList, legacyTagList) || primary)
-            : 'Untagged',
-        };
-      }
-      if (groupBy === 'cost') {
-        const label = getCostRange(expense.cost);
-        return {key: label, label};
-      }
-      return {key: '', label: ''};
-    };
-
-    const groupMetrics = new Map<string, {label: string; amount: number}>();
-    rows.forEach((expense) => {
-      const meta = getGroupMeta(expense);
-      if (meta.key) {
-        const current = groupMetrics.get(meta.key);
-        groupMetrics.set(meta.key, {
-          label: current?.label || meta.label,
-          amount: (current?.amount || 0) + Number(expense.cost),
-        });
-      }
-    });
-
-    let uniqueGroups = Array.from(groupMetrics.values())
-      .sort((a, b) => b.amount - a.amount)
-      .map((item) => item.label);
-    if (groupBy === 'tags') {
-      uniqueGroups = uniqueGroups.filter((group) => group !== 'Untagged');
-    }
-    return uniqueGroups;
-  }, [getCostRange, tagList, legacyTagList]);
-
   useEffect(() => {
     if (applied.groupBy === 'days') {
       setAvailableItems([]);
       setSelectedItems([]);
       return;
     }
-    const items = getAvailableItems(included, applied.groupBy);
+    const items = distributionSlices(included, applied.groupBy, {tagList, legacyTagList})
+      .map((slice) => slice.name)
+      .filter((name) => applied.groupBy !== 'tags' || name !== 'Untagged');
     setAvailableItems(items);
     if (selectedItems.length === 0 && items.length > 0) {
       setSelectedItems(items.slice(0, 5));
     }
-  }, [applied.groupBy, expenses, getAvailableItems, selectedItems.length, included]);
+  }, [applied.groupBy, expenses, tagList, legacyTagList, selectedItems.length, included]);
 
   const openFilter = (event: React.MouseEvent<HTMLElement>) => {
     filterButtonRef.current = event.currentTarget;

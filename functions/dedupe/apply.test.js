@@ -100,3 +100,10 @@ describe('pickReviewSurvivor e-mandate preference', () => {
     assert.equal(pickReviewSurvivor({id: 'l', date: 10, tag: 'e-mandate'}, charge).drop.id, 'l');
   });
 });
+
+describe('shouldWriteKeepTags share', () => {
+  it('writes the survivor when it inherits a share', () => {
+    assert.equal(shouldWriteKeepTags({tags: []}, {tags: [], share: 0.5}), true);
+    assert.equal(shouldWriteKeepTags({tags: [], share: 0.5}, {tags: [], share: 0.5}), false);
+  });
+});

@@ -45,6 +45,7 @@ import './Home.scss';
 import {bulkDelete, bulkDeleteFailureMessage} from './bulkDelete';
 import {createTimedAlert} from '../../store/alertActions';
 import MergeExpenses from './home-views/MergeExpenses';
+import YourShare from '../../components/YourShare';
 import {ExpenseListTags} from './home-views/ExpenseListTags';
 import AddExpense from './home-views/AddExpense';
 import PhoneStatsHeader from './home-views/PhoneStatsHeader';
@@ -797,6 +798,7 @@ const ExpenseItem: FC<{
             </span>
             <span className="expense-currency">₹</span>
             <span className="expense-cost">{expense.cost}</span>
+            <YourShare expense={expense}/>
           </Col>
         </Row>
         <Row className="expense-date-row">

@@ -1028,6 +1028,7 @@ export const ExpenseListNew = [
     'id': '2025-09-11 20:03 IRCTC',
     'operation': 'add',
     'description': 'Long-distance trip',
+    'share': 0.5,
   },
   {
     'cost': 2239.64,
@@ -1415,6 +1416,7 @@ export const ExpenseListNew = [
     'id': '2025-09-02 04:57 ZOMATO',
     'operation': 'add',
     'description': 'Weekend treat',
+    'share': 0.5,
   },
   {
     'cost': 620.33,
@@ -1434,6 +1436,7 @@ export const ExpenseListNew = [
     'id': '2025-09-02 04:57 ZOMATO 5447',
     'operation': 'add',
     'description': 'Weekend treat',
+    'share': 0.5,
   },
   {
     'cost': 192.76,
@@ -1708,6 +1711,7 @@ export const ExpenseListNew = [
     'mailId': '926bd263861391f3',
     'id': '2025-08-28 04:35 IRCTC',
     'operation': 'add',
+    'share': 0.25,
   },
   {
     'cost': 3189.77,
@@ -2196,6 +2200,7 @@ export const ExpenseListNew = [
     'mailId': '967ab515e6004f98',
     'id': '2025-08-20 00:04 ZOMATO',
     'operation': 'add',
+    'share': 0.25,
   },
   {
     'cost': 1755.86,
@@ -2230,6 +2235,7 @@ export const ExpenseListNew = [
     'mailId': '889d203eabab8ed6',
     'id': '2025-08-19 13:48 ZOMATO',
     'operation': 'add',
+    'share': 0.333333,
   },
   {
     'cost': 1158.37,

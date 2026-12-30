@@ -263,6 +263,13 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
   justify-content: flex-end;
   white-space: nowrap;
   flex-shrink: 0; /* Prevent cost column from shrinking */
+  flex-wrap: wrap;
+  align-content: center;
+
+  .your-share {
+    flex-basis: 100%;
+    text-align: right;
+  }
 }
 
 .expense-type {

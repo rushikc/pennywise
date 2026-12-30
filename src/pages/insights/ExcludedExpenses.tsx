@@ -10,6 +10,7 @@ import {Expense} from '../../Types';
 import {attributedExcludedTag, summarizeExcluded} from '../../domain/exclusion';
 import {getDateMonth} from '../../utility/utility';
 import {formatInr} from './insightsMath';
+import YourShare from '../../components/YourShare';
 
 type Props = {
   expenses: Expense[];
@@ -22,6 +23,7 @@ type ExcludedRow = {
   date: number;
   vendor: string;
   cost: number;
+  share?: number;
   costType: string;
   tag: string;
 };
@@ -38,6 +40,7 @@ const ExcludedExpenses: React.FC<Props> = ({expenses, excludedTags, isDesktop}) 
       date: expense.date,
       vendor: expense.vendor,
       cost: expense.cost,
+      share: expense.share,
       costType: expense.costType,
       tag: attributedExcludedTag(expense, excludedTags) || '',
     })),
@@ -56,7 +59,12 @@ const ExcludedExpenses: React.FC<Props> = ({expenses, excludedTags, isDesktop}) 
       dataIndex: 'cost',
       width: 140,
       align: 'right',
-      render: (cost: number, row) => `${row.costType === 'credit' ? '+' : '−'}${formatInr(cost)}`,
+      render: (cost: number, row) => (
+        <>
+          {`${row.costType === 'credit' ? '+' : '−'}${formatInr(cost)}`}
+          <YourShare expense={row}/>
+        </>
+      ),
     },
     {title: 'Tag', dataIndex: 'tag', width: 160},
   ];
@@ -121,6 +129,7 @@ const ExcludedExpenses: React.FC<Props> = ({expenses, excludedTags, isDesktop}) 
                   <span className="excluded-phone-vendor">{row.vendor}</span>
                   <span className="excluded-phone-amount">
                     {row.costType === 'credit' ? '+' : '−'}{formatInr(row.cost)}
+                    <YourShare expense={row}/>
                   </span>
                 </div>
                 {open && (

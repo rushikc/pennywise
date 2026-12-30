@@ -14,9 +14,18 @@ This is the source of truth for expense tags after the multi-tag change. The exe
 | `parseSource` | `'gemini'` optional | Gmail ingest only; omitted on manual and imported rows. |
 | `tagSource` | `string` optional | Ingest writes `gemini` when tags were set. The retag maintenance script writes `vendorTag:<tier>`. |
 | `geminiConfidence` | `number` optional | Model confidence from Gmail ingest when Gemini returned a number. |
+| `share` | `number` optional | The part of `cost` that is yours, 0 to 1, for group bills. **Omitted means 1**; 1 is never stored. At most 6 decimals. `cost` always stays the original amount. See [Share and totals](#share-and-totals). |
 | `paymentSource` | object optional | `{kind, last4?, network?}`. `kind` is `credit_card`, `debit_card`, `bank_account`, `upi`, `wallet`, or `unknown`. `last4` is exactly four digits when present. Never store a full PAN, bank name, or UPI handle. Old docs may still have `bank` / `upiHandle`; readers ignore them and writers omit them. |
 
 `costType` is typed as `'credit' | 'debit'` in the app. Prepared import data also uses `'payment'` on some rows; that is out of scope for this schema.
+
+## Share and totals
+
+Your share of an expense is `cost * share`, rounded to two decimals ([`src/domain/share.ts`](../src/domain/share.ts)). Every total, chart, budget, group header and amount range counts that figure, for debits and credits alike. Lists show the original amount with "Your share" beside it. Export has `Amount`, `Share` and `Your share`.
+
+[`src/domain/spend.ts`](../src/domain/spend.ts) is the only place that adds expense money up, and it also applies the date, excluded-tag and payment-source filters. Grouping by vendor, tag or amount comes from [`src/domain/groups.ts`](../src/domain/groups.ts). New screens should use these instead of summing `cost`.
+
+Merging keeps the signed sum of the original amounts and suggests the share that leaves the your-share total unchanged. Automatic dedupe keeps the survivor's share, and copies the duplicate's only when the survivor has none. If someone repays you and that arrives as a credit, it counts under Received; give it an excluded tag to leave it out.
 
 ## Primary tag (`tags[0]`)
 

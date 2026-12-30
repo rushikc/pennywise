@@ -7,7 +7,7 @@ const {TAG_LIMITS} = require('../lib/parse');
 
 const LIST_PARAMS = new Set(['untagged', 'since', 'limit', 'cursor']);
 const PATCH_FIELDS = new Set([
-  'tags', 'replace', 'removeExtras', 'replacePrimary', 'description', 'enrichedAt', 'requestId',
+  'tags', 'replace', 'removeExtras', 'replacePrimary', 'description', 'share', 'enrichedAt', 'requestId',
 ]);
 const BATCH_FIELDS = new Set(['requestId', 'patches']);
 const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -132,6 +132,16 @@ function parseDescription(value) {
   return ok(value);
 }
 
+function parseShare(value) {
+  if (value === null) {
+    return ok(null);
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    return fail(422, 'invalid_share', 'share must be a number from 0 to 1, or null');
+  }
+  return ok(value);
+}
+
 function parseEnrichedAt(value, nowMs) {
   if (!Number.isInteger(value)) {
     return fail(422, 'invalid_enriched_at', 'enrichedAt must be an epoch millisecond integer');
@@ -214,6 +224,15 @@ function parsePatchObject(body, nowMs, {requireId} = {requireId: false}) {
     description = parsed.value;
   }
 
+  let share;
+  if (Object.prototype.hasOwnProperty.call(body, 'share')) {
+    const parsed = parseShare(body.share);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    share = parsed.value;
+  }
+
   let enrichedAt;
   if (Object.prototype.hasOwnProperty.call(body, 'enrichedAt')) {
     const parsed = parseEnrichedAt(body.enrichedAt, nowMs);
@@ -226,6 +245,7 @@ function parsePatchObject(body, nowMs, {requireId} = {requireId: false}) {
   const hasChange = tags !== undefined ||
     removeExtras !== undefined ||
     description !== undefined ||
+    share !== undefined ||
     enrichedAt !== undefined;
   if (!hasChange) {
     return fail(422, 'empty_patch', 'Patch has no fields to apply');
@@ -238,6 +258,7 @@ function parsePatchObject(body, nowMs, {requireId} = {requireId: false}) {
     removeExtras,
     replacePrimary: replacePrimary.value,
     description,
+    share,
     enrichedAt,
     requestId: requestId.value,
   });

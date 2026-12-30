@@ -84,3 +84,14 @@ describe('expenseSlice', () => {
     expect(store.getState().expense.legacyTagList).toEqual([]);
   });
 });
+
+describe('updateExpense share', () => {
+  it('sets and clears the share on the listed expense', () => {
+    const listed = makeExpense({id: 'e', mailId: 'm', cost: 400});
+    const start = expenseSlice.reducer(undefined, expenseSlice.actions.setExpenseList([listed]));
+    const shared = expenseSlice.reducer(start, expenseSlice.actions.updateExpense({...listed, share: 0.25}));
+    expect(shared.expenseList[0].share).toBe(0.25);
+    const full = expenseSlice.reducer(shared, expenseSlice.actions.updateExpense(listed));
+    expect(full.expenseList[0]).not.toHaveProperty('share');
+  });
+});

@@ -202,6 +202,15 @@ describe('firestore.rules', () => {
     }));
   });
 
+  it('allows a share from 0 to 1 and denies other values', async () => {
+    const db = authed(owner);
+    await assertSucceeds(db.doc('users/uid-owner/expense/share-ok').set({cost: 100, share: 0.3}));
+    await assertSucceeds(db.doc('users/uid-owner/expense/share-zero').set({cost: 100, share: 0}));
+    await assertFails(db.doc('users/uid-owner/expense/share-high').set({cost: 100, share: 1.5}));
+    await assertFails(db.doc('users/uid-owner/expense/share-negative').set({cost: 100, share: -1}));
+    await assertFails(db.doc('users/uid-owner/expense/share-text').set({cost: 100, share: '0.5'}));
+  });
+
   it('matches allowlist ids in lowercase', async () => {
     const mixed = testEnv.authenticatedContext('uid-mixed', {
       email: 'Owner@Example.com',

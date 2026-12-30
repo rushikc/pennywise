@@ -4,8 +4,8 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {BudgetProgress, Expense} from '../../Types';
-import {displayTag, groupKey, primaryTag, tagListStatus} from '../../domain/tags';
-import {splitForStats} from '../../domain/exclusion';
+import {tagGroup, type TagLists} from '../../domain/groups';
+import {expensesInMonth, selectStatsExpenses, spentAndReceived, totalsBy} from '../../domain/spend';
 import {DateRange} from '../dataValidations';
 import {formatVendorName} from '../../utility/utility';
 
@@ -36,51 +36,26 @@ export const displayVendorName = (vendor: string): string => {
 };
 
 export const currentMonthExpenses = (expenses: Expense[], now = new Date()): Expense[] => {
-  return expenses.filter((expense) => {
-    const date = new Date(expense.date);
-    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-  });
+  return expensesInMonth(expenses, now.getFullYear(), now.getMonth());
 };
 
 export const summarizeMonth = (
   expenses: Expense[],
-  lists: {tagList?: string[]; legacyTagList?: string[]} = {},
+  lists: TagLists = {},
   excludedTags: string[] = [],
 ): DashboardSummary => {
-  const {included} = splitForStats(expenses, excludedTags);
-  const debits = included.filter((expense) => expense.costType === 'debit');
-  const credits = included.filter((expense) => expense.costType === 'credit');
-  const spent = debits.reduce((sum, expense) => sum + Number(expense.cost), 0);
-  const received = credits.reduce((sum, expense) => sum + Number(expense.cost), 0);
+  const {included} = selectStatsExpenses(expenses, {excludedTags});
+  const {debits, spent, received} = spentAndReceived(included);
 
-  const vendors = new Map<string, VendorTotal>();
-  debits.forEach((expense) => {
+  const topVendors = totalsBy(debits, (expense) => {
     const label = displayVendorName(expense.vendor);
-    const key = label.toLowerCase();
-    const current = vendors.get(key);
-    vendors.set(key, {label, amount: (current?.amount || 0) + Number(expense.cost)});
-  });
-
-  const topVendors = Array.from(vendors.values())
+    return {key: label.toLowerCase(), label};
+  })
     .sort((a, b) => b.amount - a.amount)
-    .slice(0, 5);
+    .slice(0, 5)
+    .map(({label, amount}) => ({label, amount}));
 
-  const tagTotals = new Map<string, {label: string; amount: number; unlisted: boolean}>();
-  debits.forEach((expense) => {
-    const primary = primaryTag(expense);
-    const key = groupKey(primary) || 'untagged';
-    const label = primary
-      ? (displayTag(primary, lists.tagList, lists.legacyTagList) || primary)
-      : 'Untagged';
-    const current = tagTotals.get(key);
-    tagTotals.set(key, {
-      label: current?.label || label,
-      amount: (current?.amount || 0) + Number(expense.cost),
-      unlisted: tagListStatus(primary, lists.tagList, lists.legacyTagList) === 'unlisted',
-    });
-  });
-
-  const tags = Array.from(tagTotals.values())
+  const tags = totalsBy(debits, (expense) => tagGroup(expense, lists))
     .map((item) => ({
       label: item.label,
       percent: spent > 0 ? Math.round((item.amount / spent) * 100) : 0,

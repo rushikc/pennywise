@@ -296,6 +296,19 @@ describe('patchExpense', () => {
     assert.equal(db.writes.delete.length, 0);
   });
 
+  it('sets and resets share without touching cost', async () => {
+    const db = memoryDb();
+    seedExpense(db, 'e1', {tags: [], tag: null, cost: 900, operation: 'add', modifiedDate: 1});
+    const api = apiFor(db, 50);
+    const set = await api.patchExpense('uid-1', 'e1', {share: 0.25});
+    assert.equal(set.value.share, 0.25);
+    assert.deepEqual(Object.keys(db.writes.update[0].data).sort(), ['enrichedAt', 'modifiedDate', 'share']);
+    const reset = await api.patchExpense('uid-1', 'e1', {share: null});
+    assert.equal(reset.value.share, 1);
+    assert.equal('share' in db.docs.get('users/uid-1/expense/e1'), false);
+    assert.equal(db.docs.get('users/uid-1/expense/e1').cost, 900);
+  });
+
   it('clears description with delete sentinel', async () => {
     const db = memoryDb();
     seedExpense(db, 'e1', {tags: ['food'], tag: 'food', description: 'old', operation: 'add'});
@@ -340,7 +353,7 @@ describe('listExpenses', () => {
     const item = listed.value.items[0];
     assert.deepEqual(Object.keys(item).sort(), [
       'cost', 'costType', 'date', 'description', 'enrichedAt', 'id', 'modifiedDate', 'paymentSource',
-      'tags', 'vendor',
+      'share', 'tags', 'vendor',
     ]);
     assert.equal(item.mailId, undefined);
     assert.equal(item.user, undefined);

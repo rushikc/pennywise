@@ -7,6 +7,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 const {defaultRules} = require('./defaultRules');
 const {primaryTag, extraTags, normalizeTags, normalizeDescription, readTags, sameTag} = require('../lib/parse/tags');
+const {normalizeShare} = require('../lib/parse/share');
 
 /**
  * @typedef {object} Expense
@@ -409,6 +410,11 @@ function mergedTags(keep, drop) {
   const result = {tags};
   if (description) {
     result.description = description;
+  }
+  // The survivor keeps its own share and inherits one only when it has none.
+  const share = normalizeShare(keep && keep.share) ?? normalizeShare(drop && drop.share);
+  if (share !== undefined) {
+    result.share = share;
   }
   return result;
 }

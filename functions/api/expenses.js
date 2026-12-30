@@ -10,13 +10,14 @@ const {
   sameTag,
   normalizeDescription,
   normalizePaymentSource,
+  normalizeShare,
 } = require('../lib/parse');
 
 const ITEM_FIELDS = [
   'id', 'vendor', 'cost', 'costType', 'date', 'tags', 'description', 'enrichedAt', 'modifiedDate',
-  'paymentSource',
+  'paymentSource', 'share',
 ];
-const PATCH_WRITE_KEYS = new Set(['tags', 'tag', 'description', 'enrichedAt', 'modifiedDate']);
+const PATCH_WRITE_KEYS = new Set(['tags', 'tag', 'description', 'share', 'enrichedAt', 'modifiedDate']);
 const SCAN_CAP = 2000;
 
 function fail(status, code, message) {
@@ -102,6 +103,11 @@ function resolvePatchTags(serverDoc, patch, lists) {
   return {ok: true, tagsTouched: true, tags: normalised.tags, dropped: normalised.dropped};
 }
 
+function publicShare(data) {
+  const share = normalizeShare(data.share);
+  return share === undefined ? 1 : share;
+}
+
 function publicExpense(id, data) {
   const tags = readTags(data);
   return {
@@ -115,6 +121,7 @@ function publicExpense(id, data) {
     enrichedAt: data.enrichedAt == null ? null : data.enrichedAt,
     modifiedDate: data.modifiedDate == null ? null : data.modifiedDate,
     paymentSource: data.paymentSource == null ? null : (normalizePaymentSource(data.paymentSource) || null),
+    share: publicShare(data),
   };
 }
 
@@ -229,7 +236,17 @@ function createExpenseApi({db, now, fieldDelete, documentIdField}) {
           descriptionDeleted = true;
         }
       }
-      const changed = resolved.tagsTouched || patch.description !== undefined;
+      let shareDeleted = false;
+      if (patch.share !== undefined) {
+        const share = normalizeShare(patch.share);
+        if (share === undefined) {
+          writes.share = fieldDelete();
+          shareDeleted = true;
+        } else {
+          writes.share = share;
+        }
+      }
+      const changed = resolved.tagsTouched || patch.description !== undefined || patch.share !== undefined;
       if (patch.enrichedAt !== undefined) {
         writes.enrichedAt = patch.enrichedAt;
       } else if (changed) {
@@ -247,6 +264,9 @@ function createExpenseApi({db, now, fieldDelete, documentIdField}) {
       if (descriptionDeleted) {
         delete next.description;
       }
+      if (shareDeleted) {
+        delete next.share;
+      }
       return {
         ok: true,
         writes,
@@ -254,6 +274,7 @@ function createExpenseApi({db, now, fieldDelete, documentIdField}) {
           id,
           tags: resolved.tagsTouched ? resolved.tags : readTags(next),
           description: next.description == null ? null : next.description,
+          share: publicShare(next),
           enrichedAt: next.enrichedAt == null ? null : next.enrichedAt,
           modifiedDate: writes.modifiedDate,
           dropped: resolved.dropped || [],

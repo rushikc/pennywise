@@ -114,3 +114,14 @@ describe('parseBatchBody', () => {
     }, NOW).code, 'duplicate_id');
   });
 });
+
+describe('share in patches', () => {
+  it('accepts 0 to 1 or null and rejects anything else', () => {
+    assert.equal(parsePatchObject({share: 0.3}, NOW).value.share, 0.3);
+    assert.equal(parsePatchObject({share: 0}, NOW).value.share, 0);
+    assert.equal(parsePatchObject({share: null}, NOW).value.share, null);
+    for (const share of [1.5, -0.1, '0.5']) {
+      assert.equal(parsePatchObject({share}, NOW).code, 'invalid_share');
+    }
+  });
+});

@@ -4,6 +4,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 */
 
 import {TagConfig} from '../Types';
+import {yourCost} from './share';
 import {readTags, sameTag} from './tags';
 
 const ENSURED_TAG_LIST = ['loan', 'credit card repayment'];
@@ -112,8 +113,8 @@ export type ExcludedSummary = {
   byTag: ExcludedTagSubtotal[];
 };
 
-const addCost = (expense: {cost: number; costType?: string}): {debit: number; credit: number} => {
-  const cost = Number(expense.cost) || 0;
+const addCost = (expense: {cost: number; share?: number; costType?: string}): {debit: number; credit: number} => {
+  const cost = yourCost(expense);
   if (expense.costType === 'credit') {
     return {debit: 0, credit: cost};
   }
@@ -121,7 +122,7 @@ const addCost = (expense: {cost: number; costType?: string}): {debit: number; cr
 };
 
 export const summarizeExcluded = (
-  excluded: Array<Tagged & {cost: number; costType?: string}>,
+  excluded: Array<Tagged & {cost: number; share?: number; costType?: string}>,
   excludedTags: string[],
 ): ExcludedSummary => {
   const buckets = new Map<string, ExcludedTagSubtotal>();

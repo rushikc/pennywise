@@ -83,3 +83,29 @@ describe('AddExpense', () => {
   });
 });
 
+
+describe('AddExpense share', () => {
+  const renderAdd = () => render(
+    <Provider store={configureStore({reducer: {expense: expenseReducer}})}>
+      <AddExpense open onClose={jest.fn()}/>
+    </Provider>,
+  );
+
+  it('saves the original amount with your share', async () => {
+    jest.mocked(ExpenseAPI.addExpense).mockClear();
+    jest.mocked(ExpenseAPI.addExpense).mockResolvedValueOnce({id: 'x', tags: []} as never);
+    renderAdd();
+    await userEvent.type(screen.getByLabelText(/cost/i), '10000');
+    await userEvent.type(screen.getByLabelText(/your share/i), '0.3');
+    expect(screen.getByTestId('your-share')).toHaveTextContent('Your share ₹3,000');
+    await userEvent.click(screen.getByTestId('add-expense-save'));
+    expect(jest.mocked(ExpenseAPI.addExpense).mock.calls[0][0]).toMatchObject({cost: 10000, share: 0.3});
+  });
+
+  it('blocks Save for a share above 1', async () => {
+    renderAdd();
+    await userEvent.type(screen.getByLabelText(/cost/i), '10');
+    await userEvent.type(screen.getByLabelText(/your share/i), '2');
+    expect(screen.getByTestId('add-expense-save')).toBeDisabled();
+  });
+});

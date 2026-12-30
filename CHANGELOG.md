@@ -4,6 +4,8 @@ All notable changes are summarized here. The version in `package.json` is 1.1.0.
 
 ## [Unreleased]
 
+- Expenses have an optional `share` (0 to 1) for group bills. The original amount stays visible, and every total, budget and chart counts only your share. The write API reads and writes it.
+- All totals and excluded-tag filtering run through shared methods. The Insights "vs prior" figure now respects the Paid-from filter, and Top vendors merges names that differ only in letter case.
 - Insights uses one filter popup (Period, Group by, Statistic, Paid from). Period combines presets and specific months; stats apply after Apply.
 - Insights can exclude selected tags (`config/tags.excludedTags`; kept only in Firestore, with no code default). Home and Budget totals leave them out too; Home still lists them.
 - Gmail ingest sends every bank-matched email to Gemini once for the full expense JSON including tags. Regex parsing is removed. Non-transactions are marked ignored and not retried; parse failures leave no marker so the sweep retries.

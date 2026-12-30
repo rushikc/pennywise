@@ -26,6 +26,8 @@ import {v4 as uuidv4} from 'uuid';
 import {extraTags, normalizeDescription, normalizeTags, withTags} from '../../../domain/tags';
 import {useIsDesktop} from '../../../hooks/useIsDesktop';
 import {TagEditorFields} from './TagEditorFields';
+import ShareField from '../../../components/ShareField';
+import {parseShare} from '../../../domain/share';
 import PaymentSourceSelect from '../../../components/PaymentSourceSelect';
 import {PaymentSource} from '../../../Types';
 
@@ -41,6 +43,7 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
   const [description, setDescription] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [cost, setCost] = useState<string>('');
+  const [shareInput, setShareInput] = useState('');
   const [primaryError, setPrimaryError] = useState('');
   const [saving, setSaving] = useState(false);
   const isDesktop = useIsDesktop();
@@ -55,6 +58,7 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
       setDescription('');
       setNoteOpen(false);
       setCost('');
+      setShareInput('');
       setPaidFrom(undefined);
       setPrimaryError('');
       setSaving(false);
@@ -70,7 +74,8 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
   }, [expenseList]);
 
   const onSaveExpense = () => {
-    if (saving) {
+    const share = parseShare(shareInput);
+    if (saving || share === null) {
       return;
     }
     if (!selectedPrimary && extras.length > 0) {
@@ -96,6 +101,9 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
     }, tags);
     if (note) {
       newExpense.description = note;
+    }
+    if (share < 1) {
+      newExpense.share = share;
     }
     if (paidFrom) {
       newExpense.paymentSource = paidFrom;
@@ -157,6 +165,7 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
               }}
               autoFocus
             />
+            <ShareField value={shareInput} amount={parseFloat(cost)} onChange={setShareInput}/>
           </div>
         </Fade>
 
@@ -200,7 +209,7 @@ const AddExpense: FC<AddExpenseModalProps> = ({open, onClose, onExpenseAdded}): 
       <DialogActions className="tag-expense-dialog-actions">
         <Button
           variant="contained"
-          disabled={saving || cost === '0' || isNaN(parseFloat(cost))}
+          disabled={saving || cost === '0' || isNaN(parseFloat(cost)) || parseShare(shareInput) === null}
           onClick={onSaveExpense}
           className="tag-save-btn"
           data-testid="add-expense-save"

@@ -5,6 +5,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {Expense} from '../../Types';
 import {displayTag, extraTags, primaryTag} from '../../domain/tags';
+import {shareOf, yourCost} from '../../domain/share';
 import {Workbook} from 'exceljs';
 import {saveAs} from 'file-saver';
 import {getCurrentDate} from '../../utility/utility';
@@ -18,6 +19,8 @@ interface FormattedExpense {
   Time: string;
   Vendor: string;
   Amount: number;
+  Share: number;
+  'Your share': number;
   Type: string;
   PaymentMode: string;
   Tag: string;
@@ -53,6 +56,8 @@ export const formatExpenses = (
     Time: new Date(expense.date).toLocaleTimeString(),
     Vendor: expense.vendor,
     Amount: expense.cost,
+    Share: shareOf(expense),
+    'Your share': yourCost(expense),
     Type: expense.costType,
     PaymentMode: expense.type,
     Tag: (() => {
@@ -104,6 +109,8 @@ export const exportAsXLSX = async (expenses: Expense[], timeRange: string): Prom
       {header: 'Time', key: 'Time', width: 12},
       {header: 'Vendor', key: 'Vendor', width: 30},
       {header: 'Amount', key: 'Amount', width: 10},
+      {header: 'Share', key: 'Share', width: 10},
+      {header: 'Your share', key: 'Your share', width: 12},
       {header: 'Type', key: 'Type', width: 10},
       {header: 'PaymentMode', key: 'PaymentMode', width: 15},
       {header: 'Tag', key: 'Tag', width: 15},

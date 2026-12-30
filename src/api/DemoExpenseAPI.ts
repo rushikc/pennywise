@@ -16,6 +16,7 @@ import {
   withTags,
   type ExpenseEdit,
 } from '../domain/tags';
+import {normalizeShare} from '../domain/share';
 import {getDateJsIdFormat, JSONCopy} from '../utility/utility';
 import {migratePaymentSourceCatalog} from '../domain/paymentSource';
 import {resolveTagConfig} from '../domain/exclusion';
@@ -114,6 +115,12 @@ export class DemoExpenseAPI {
     expense.operation = operation;
     expense.id = key;
     Object.assign(expense, withTags(expense, readTags(expense)));
+    const share = normalizeShare(expense.share);
+    if (share === undefined) {
+      delete expense.share;
+    } else {
+      expense.share = share;
+    }
 
     const index = store.expenses.findIndex((item) => item.mailId === expense.mailId || item.id === expense.id);
     if (index > -1 && persisted) {
@@ -126,6 +133,7 @@ export class DemoExpenseAPI {
         type: expense.type,
         costType: expense.costType,
         operation,
+        ...(Object.prototype.hasOwnProperty.call(_expense, 'share') ? {share: share ?? null} : {}),
         ...(Object.prototype.hasOwnProperty.call(_expense, 'description')
           ? {description: expense.description ?? null}
           : {}),

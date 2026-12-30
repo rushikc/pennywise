@@ -431,3 +431,11 @@ describe('e-mandate survivor preference', () => {
     assert.equal(merged.tags[0], 'e-mandate');
   });
 });
+
+describe('mergedTags share', () => {
+  it('keeps the survivor share and inherits one only when it has none', () => {
+    assert.equal(mergedTags({share: 0.5}, {share: 0.25}).share, 0.5);
+    assert.equal(mergedTags({}, {share: 0.25}).share, 0.25);
+    assert.equal(mergedTags({}, {}).share, undefined);
+  });
+});

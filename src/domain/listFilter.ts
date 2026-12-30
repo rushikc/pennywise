@@ -13,7 +13,11 @@ import {
   SortByOption,
   sortByOptions,
 } from '../pages/dataValidations';
+import {type DateBound, inDateRanges} from './dateRanges';
 import {remapPaymentSourceKey} from './paymentSource';
+
+export {inDateRanges};
+export type {DateBound};
 
 export const IST_TIMEZONE = 'Asia/Kolkata';
 
@@ -61,11 +65,6 @@ export type FilterTab = 'period' | 'groupBy' | 'statistic' | 'sort' | 'paidFrom'
 
 export const HOME_FILTER_STORAGE_KEY = 'pennywise.homeFilter';
 export const INSIGHTS_FILTER_STORAGE_KEY = 'pennywise.insightsFilter';
-
-export type DateBound = {
-  start: number;
-  end: number;
-};
 
 export const DEFAULT_INSIGHTS_FILTER: InsightsFilter = {
   dateMode: 'period',
@@ -393,10 +392,6 @@ export const resolveComparisonRanges = (filter: DateFilterSlice, nowMs: number):
   }
   const length = current.end - current.start;
   return [{start: current.start - length, end: current.start - 1}];
-};
-
-export const inDateRanges = (date: number, ranges: DateBound[]): boolean => {
-  return ranges.some((range) => date >= range.start && date <= range.end);
 };
 
 export const filterExpensesByRanges = <T extends {date: number}>(

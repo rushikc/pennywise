@@ -93,6 +93,11 @@ export const expenseSlice = createSlice({
         current.description = expense.description;
         current.enrichedAt = expense.enrichedAt;
         current.modifiedDate = expense.modifiedDate;
+        if (expense.share === undefined) {
+          delete current.share;
+        } else {
+          current.share = expense.share;
+        }
         if (expense.paymentSource) {
           current.paymentSource = expense.paymentSource;
         } else {

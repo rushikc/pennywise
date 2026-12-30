@@ -30,7 +30,7 @@ describe('formatExpenses', () => {
   it('keeps export columns in a stable order', () => {
     const [row] = formatExpenses([makeExpense()]);
     expect(Object.keys(row)).toEqual([
-      'Date', 'Time', 'Vendor', 'Amount', 'Type', 'PaymentMode', 'Tag', 'Extra tags', 'Description', 'User',
+      'Date', 'Time', 'Vendor', 'Amount', 'Share', 'Your share', 'Type', 'PaymentMode', 'Tag', 'Extra tags', 'Description', 'User',
     ]);
   });
 
@@ -62,7 +62,7 @@ describe('formatExpenses', () => {
       reader.onerror = () => reject(reader.error);
       reader.readAsText(file);
     });
-    expect(csv.split('\n')[0]).toContain('Date,Time,Vendor,Amount,Type,PaymentMode,Tag,Extra tags,Description,User');
+    expect(csv.split('\n')[0]).toContain('Date,Time,Vendor,Amount,Share,Your share,Type,PaymentMode,Tag,Extra tags,Description,User');
     expect(csv).toContain('"Cafe, ""Main""');
     expect(csv).toContain('Street"');
     expect(csv).toContain('"line');

@@ -5,6 +5,7 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 
 import {Expense} from '../Types';
 import {normalizePaymentSource} from './paymentSource';
+import {normalizeShare} from './share';
 
 export const TAG_LIMITS = {
   maxTags: 8,
@@ -148,6 +149,14 @@ export function withTags<T extends Partial<Expense>>(
 
 export function adaptExpense<T extends Partial<Expense>>(expense: T): T {
   const next = withTags(expense, readTags(expense));
+  if (next.share !== undefined) {
+    const share = normalizeShare(next.share);
+    if (share === undefined) {
+      delete next.share;
+    } else {
+      next.share = share;
+    }
+  }
   if (next.paymentSource !== undefined) {
     const normalized = normalizePaymentSource(next.paymentSource);
     if (normalized) {
@@ -245,6 +254,8 @@ export type ExpenseEdit = {
   removeExtras?: string[];
   description?: string | null;
   cost?: number;
+  /** null or 1 clears the field: the whole amount is yours. */
+  share?: number | null;
   vendor?: string;
   costType?: Expense['costType'];
   date?: number;
@@ -300,6 +311,16 @@ export function applyExpenseEdit<T extends Partial<Expense>>(
     const cost = Number(Number(edit.cost).toFixed(2));
     next.cost = cost;
     patch.cost = cost;
+  }
+  if (edit.share !== undefined) {
+    const share = normalizeShare(edit.share);
+    if (share === undefined) {
+      delete next.share;
+      patch.share = null;
+    } else {
+      next.share = share;
+      patch.share = share;
+    }
   }
   if (edit.vendor !== undefined) {
     next.vendor = edit.vendor;

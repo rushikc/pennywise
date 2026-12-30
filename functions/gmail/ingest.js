@@ -278,6 +278,9 @@ async function applyDedupe(db, uid, nowMs) {
       if (merged.description) {
         data.description = merged.description;
       }
+      if (merged.share !== undefined) {
+        data.share = merged.share;
+      }
       writes.push({
         ref: expenseRef(db, uid, pair.keep.id),
         data,

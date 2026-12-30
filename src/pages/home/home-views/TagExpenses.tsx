@@ -40,9 +40,14 @@ import {Expense} from '../../../Types';
 import {OFFLINE_SAVE_MESSAGE} from '../../../utility/constants';
 import {formatPaidFrom, paymentSourceKey} from '../../../domain/paymentSource';
 import PaymentSourceSelect from '../../../components/PaymentSourceSelect';
+import ShareField from '../../../components/ShareField';
+import YourShare from '../../../components/YourShare';
+import {parseShare, shareOf, shareText} from '../../../domain/share';
 
 const TagExpenses: FC = (): ReactElement => {
   const [selectedPrimary, setSelectedPrimary] = useState('');
+  const [shareInput, setShareInput] = useState('');
+  const [openedShare, setOpenedShare] = useState(1);
   const [extras, setExtras] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
@@ -75,6 +80,8 @@ const TagExpenses: FC = (): ReactElement => {
     setNoteOpen(Boolean(noteAtOpen));
     setDescriptionExpanded(false);
     setPaidFrom(expense.paymentSource);
+    setShareInput(shareText(expense.share));
+    setOpenedShare(shareOf(expense));
     setAutoTag(false);
     setPrimaryError('');
     setSaving(false);
@@ -105,7 +112,8 @@ const TagExpenses: FC = (): ReactElement => {
   };
 
   const onSaveExpense = async () => {
-    if (saving) {
+    const share = parseShare(shareInput);
+    if (saving || share === null) {
       return;
     }
     if (!selectedPrimary && extras.length > 0) {
@@ -142,6 +150,9 @@ const TagExpenses: FC = (): ReactElement => {
     const nextKey = paymentSourceKey(paidFrom || {});
     if (openedKey !== nextKey) {
       edit.paymentSource = paidFrom || null;
+    }
+    if (share !== openedShare) {
+      edit.share = share < 1 ? share : null;
     }
 
     const _vendor = expense.vendor;
@@ -241,6 +252,7 @@ const TagExpenses: FC = (): ReactElement => {
         <Typography variant="h5">
           <span className="tag-expense-cost">₹{expense.cost}</span>
         </Typography>
+        <YourShare expense={expense}/>
         <Typography variant="caption">
           <span className={`tag-expense-tag${currentPrimary ? ' tagged' : ''}`}>
             {currentPrimary || 'untagged'}
@@ -305,6 +317,10 @@ const TagExpenses: FC = (): ReactElement => {
     />
   );
 
+  const shareField = (
+    <ShareField value={shareInput} amount={Number(expense.cost)} onChange={setShareInput}/>
+  );
+
   const errorAlert = primaryError && (
     <Alert
       severity="error"
@@ -318,7 +334,7 @@ const TagExpenses: FC = (): ReactElement => {
     <Button
       variant="contained"
       onClick={() => void onSaveExpense()}
-      disabled={saving}
+      disabled={saving || parseShare(shareInput) === null}
       className="tag-save-btn"
       data-testid="tag-save"
     >
@@ -355,6 +371,7 @@ const TagExpenses: FC = (): ReactElement => {
           <div className="tag-dialog-grid">
             <div className="tag-dialog-side">
               {summary}
+              {shareField}
               {paidFromSelect}
               <TagNoteField
                 description={description}
@@ -375,6 +392,7 @@ const TagExpenses: FC = (): ReactElement => {
             {autoTagToggle}
             <Fade in={isTagModal} timeout={600}>
               <div>
+                {shareField}
                 {tagFields}
                 {paidFromSelect}
                 {errorAlert}

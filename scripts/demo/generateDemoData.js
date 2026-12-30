@@ -172,6 +172,16 @@ const main = () => {
     irctcNote.description = 'Long-distance trip';
   }
 
+  // Group bills with invented splits. Set after generation so no random numbers are used.
+  [['ZOMATO', [0.5, 0.25, 0.333333]], ['IRCTC', [0.5, 0.25]]].forEach(([vendor, shares]) => {
+    const rows = expenses.filter((item) => item.vendor === vendor);
+    shares.forEach((share, index) => {
+      if (rows[index]) {
+        rows[index].share = share;
+      }
+    });
+  });
+
   const duplicateSources = [
     expenses.find((item) => item.vendor === 'SWIGGY'),
     expenses.find((item) => item.vendor === 'Uber'),

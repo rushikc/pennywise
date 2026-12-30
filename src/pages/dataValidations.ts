@@ -4,7 +4,9 @@ import {getDateMonth, sortByKey} from '../utility/utility';
 import {ExpenseAPI} from '../api/ExpenseAPI';
 import {getDataMode} from './login/dataMode';
 import {setAppLoadError, setBudgetList, setExpenseState, setPaymentSources, setTagConfig} from '../store/expenseActions';
-import {displayTag, groupKey, primaryTag, readTags, tagListStatus} from '../domain/tags';
+import {readTags} from '../domain/tags';
+import {costBucket, tagGroup, type TagLists, vendorGroup} from '../domain/groups';
+import {signedYourCost, yourCost} from '../domain/share';
 import {isExcludedFromStats} from '../domain/exclusion';
 import {matchesPaymentSourceFilter, migratePaymentSourceCatalog} from '../domain/paymentSource';
 
@@ -187,6 +189,7 @@ export const searchExpenses = (
     return (
       expense.vendor.toLowerCase().includes(searchTermLower) ||
       expense.cost.toString().includes(searchTermLower) ||
+      yourCost(expense).toString().includes(searchTermLower) ||
       readTags(expense).some((tag) => tag.toLowerCase().includes(searchTermLower)) ||
       (expense.description && expense.description.toLowerCase().includes(searchTermLower))
     );
@@ -204,7 +207,7 @@ export const filterExpensesByPaymentSource = (
 export const groupExpenses = (
   expenses: Expense[],
   selectedGroupBy: GroupByOption,
-  lists: {tagList?: string[]; legacyTagList?: string[]} = {},
+  lists: TagLists = {},
   excludedTags: string[] = [],
 ): GroupedExpenses => {
   if (expenses.length === 0) {
@@ -225,35 +228,18 @@ export const groupExpenses = (
       break;
 
     case 'vendor':
-      key = expense.vendor.toLowerCase();
-      groupLabel = expense.vendor;
+      ({key, label: groupLabel} = vendorGroup(expense));
       break;
 
-    case 'cost': {
-      const cost = Number(expense.cost);
-      if (cost <= 100) {
-        key = 'range_0_100';
-        groupLabel = '₹0 - ₹100';
-      } else if (cost <= 500) {
-        key = 'range_100_500';
-        groupLabel = '₹100 - ₹500';
-      } else if (cost <= 1000) {
-        key = 'range_500_1000';
-        groupLabel = '₹500 - ₹1000';
-      } else {
-        key = 'range_1000_plus';
-        groupLabel = '₹1000+';
-      }
+    case 'cost':
+      ({key, label: groupLabel} = costBucket(yourCost(expense)));
       break;
-    }
 
     case 'tags': {
-      const primary = primaryTag(expense);
-      key = groupKey(primary) || 'untagged';
-      groupLabel = primary
-        ? (displayTag(primary, lists.tagList, lists.legacyTagList) || primary)
-        : 'Untagged';
-      unlisted = tagListStatus(primary, lists.tagList, lists.legacyTagList) === 'unlisted';
+      const group = tagGroup(expense, lists);
+      key = group.key;
+      groupLabel = group.label;
+      unlisted = Boolean(group.unlisted);
       break;
     }
 
@@ -273,7 +259,7 @@ export const groupExpenses = (
 
     grouped[key].expenses.push(expense);
     if (!isExcludedFromStats(expense, excludedTags)) {
-      grouped[key].totalAmount += expense.costType === 'debit' ? -Number(expense.cost) : Number(expense.cost);
+      grouped[key].totalAmount += signedYourCost(expense);
     }
   });
 

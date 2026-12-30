@@ -21,7 +21,9 @@ export interface Expense {
   /** Epoch ms set by the external local enrichment process. App displays and preserves only. */
   enrichedAt?: number,
   mailId: string, // unique identifier for the expense from mail id
-  cost: number, // expense cost
+  cost: number, // original expense amount
+  /** Part of `cost` that is yours, 0 to 1. Omitted means 1. See domain/share.ts. */
+  share?: number,
   costType: 'credit' | 'debit',
   // unix timestamp
   // ex => 1752566845000, unix timestamp

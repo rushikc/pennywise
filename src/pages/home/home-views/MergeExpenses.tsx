@@ -21,7 +21,9 @@ import Zoom from '@mui/material/Zoom';
 import {TransitionProps} from '@mui/material/transitions';
 import {formatVendorName} from '../../../utility/utility';
 import {createTimedAlert} from '../../../store/alertActions';
-import {mergedCostAndType, signedExpenseTotal} from './mergeMath';
+import {mergedCostAndType, mergedShare, signedExpenseTotal} from './mergeMath';
+import ShareField from '../../../components/ShareField';
+import {parseShare, shareText} from '../../../domain/share';
 import {
   displayTag,
   extraTags,
@@ -66,6 +68,8 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
   const [noteOpen, setNoteOpen] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState<string>('');
   const [totalCost, setTotalCost] = useState<number>(0);
+  const [shareInput, setShareInput] = useState('');
+  const [shareExact, setShareExact] = useState(true);
   const [primaryError, setPrimaryError] = useState('');
   const [saving, setSaving] = useState(false);
   const [tagTouched, setTagTouched] = useState(false);
@@ -76,6 +80,9 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
   useEffect(() => {
     if (open && expenses.length > 0) {
       setTotalCost(signedExpenseTotal(expenses));
+      const suggested = mergedShare(expenses);
+      setShareInput(shareText(suggested.share));
+      setShareExact(suggested.exact);
       setSelectedVendor('');
       setSelectedTag(displayTag(primaryTag(expenses[0]), tagList, legacyTagList) || '');
       setTagTouched(false);
@@ -112,7 +119,8 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
   };
 
   const onSaveMergedExpense = async () => {
-    if (saving) {
+    const share = parseShare(shareInput);
+    if (saving || share === null) {
       return;
     }
     // Validate vendor selection
@@ -150,6 +158,7 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
       addExtras: keptExtras.filter((tag) => !keepExtras.some((item) => sameTag(item, tag))),
       removeExtras: openedExtras.filter((tag) => !keptExtras.some((item) => sameTag(item, tag))),
       cost,
+      share: share < 1 ? share : null,
       vendor: selectedVendor,
       date: vendorExpense.date,
       costType,
@@ -218,6 +227,13 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
                 {totalCost < 0 ? '- ' : '+ '}₹{Math.abs(totalCost).toFixed(2)}
               </span>
             </Typography>
+
+            <ShareField value={shareInput} amount={Math.abs(totalCost)} onChange={setShareInput}/>
+            {!shareExact && (
+              <Alert severity="warning" sx={{mt: 'var(--space-sm)', color: 'var(--text-primary)'}}>
+                These shares cannot be combined exactly. Check your share before merging.
+              </Alert>
+            )}
 
             <Typography variant="caption" className="tag-expense-merge-info">
               Select vendor for the merged expense:
@@ -289,7 +305,7 @@ const MergeExpenses: FC<MergeExpensesProps> = ({
       <DialogActions className="tag-expense-dialog-actions">
         <Button
           variant="contained"
-          disabled={saving}
+          disabled={saving || parseShare(shareInput) === null}
           onClick={() => void onSaveMergedExpense()}
           className="tag-save-btn"
           data-testid="merge-save"

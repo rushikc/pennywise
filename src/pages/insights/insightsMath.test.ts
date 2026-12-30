@@ -6,19 +6,18 @@ Copyright (c) 2025 rushikc <rushikc.dev@gmail.com>
 import dayjs from 'dayjs';
 import {makeExpense} from '../../testUtils';
 import {splitForStats} from '../../domain/exclusion';
+import {selectStatsExpenses, sumSpend} from '../../domain/spend';
 import {DEFAULT_INSIGHTS_FILTER, resolveDateRanges} from '../../domain/listFilter';
 import {
   dailyFigure,
   dailyTrend,
   distributionSlices,
-  expensesForFilter,
   expensesInRange,
   hasNamedPaymentSources,
   InsightExpense,
   monthlyFigure,
   paymentSourceBreakdown,
   periodChange,
-  sumCost,
   topVendors,
 } from './insightsMath';
 
@@ -41,7 +40,7 @@ describe('insightsMath', () => {
   ];
 
   it('sums spending in the selected range', () => {
-    expect(sumCost(inMonth)).toBe(98291);
+    expect(sumSpend(inMonth)).toBe(98291);
     expect(expensesInRange(inMonth, '30d', now)).toHaveLength(2);
   });
 
@@ -93,7 +92,7 @@ describe('insightsMath', () => {
       makeExpense({id: 'yash', cost: 500, date: nowTs, vendor: 'Yash', tags: ['yash']}),
     ];
     const {included} = splitForStats(rows, ['loan', 'yash']);
-    expect(sumCost(included)).toBe(200);
+    expect(sumSpend(included)).toBe(200);
     expect(dailyFigure(included, '30d', 'average', now)).toBeCloseTo(200 / 30, 5);
     expect(monthlyFigure(included, '30d', 'average', now)).toBe(200);
     expect(topVendors(included).map((row) => row.vendor)).toEqual(['Cafe']);
@@ -118,9 +117,9 @@ describe('insightsMath', () => {
       dateMode: 'months' as const,
       months: [{year: 2026, month: 1}, {year: 2026, month: 3}],
     };
-    const included = expensesForFilter(rows, filter, now.valueOf());
+    const included = selectStatsExpenses(rows, {ranges: resolveDateRanges(filter, now.valueOf())}).included;
     expect(included.map((row) => row.vendor)).toEqual(['Jan', 'Mar', 'Mar2']);
-    expect(sumCost(included)).toBe(300);
+    expect(sumSpend(included)).toBe(300);
     expect(monthlyFigure(included, filter, 'median', now)).toBe(150);
     expect(dailyTrend(included).some((point) => point.total === null)).toBe(true);
     const ranges = resolveDateRanges(filter, now.valueOf());
@@ -140,7 +139,7 @@ describe('insightsMath', () => {
   });
 
   it('returns zeros and no vendors for an empty list', () => {
-    expect(sumCost([])).toBe(0);
+    expect(sumSpend([])).toBe(0);
     expect(dailyFigure([], '30d', 'average', now)).toBe(0);
     expect(monthlyFigure([], '30d', 'average', now)).toBe(0);
     expect(periodChange([], '30d', now)).toEqual({label: 'Oct vs Sep', percent: null});

@@ -28,6 +28,7 @@ function shouldScanExpense(data) {
  * @returns {boolean}
  */
 const {readTags, normalizeDescription} = require('../lib/parse/tags');
+const {normalizeShare} = require('../lib/parse/share');
 const {preferNonEMandate} = require('./rules');
 
 function tagsEqual(a, b) {
@@ -45,6 +46,9 @@ function shouldWriteKeepTags(keep, merged) {
   }
   const nextDescription = merged.description;
   if (nextDescription && nextDescription !== normalizeDescription(keep.description)) {
+    return true;
+  }
+  if (merged.share !== undefined && merged.share !== normalizeShare(keep.share)) {
     return true;
   }
   return false;

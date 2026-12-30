@@ -83,7 +83,7 @@ Query (unknown params → `422`):
 - `limit` 1..200, default 50
 - `cursor` opaque base64url `{m, id}`, order `modifiedDate` asc then document id asc
 
-Soft-deleted docs (`operation === 'delete'`) are omitted. Each item has only `id, vendor, cost, costType, date, tags, description, enrichedAt, modifiedDate` (missing optionals are `null`). Never `mailId`, `user`, dupe fields, mail bodies, or `private/`.
+Soft-deleted docs (`operation === 'delete'`) are omitted. Each item has only `id, vendor, cost, costType, date, tags, description, enrichedAt, modifiedDate, paymentSource, share` (missing optionals are `null`; `share` is `1` when not stored). `cost` is the original amount; the owner's part of it is `cost * share`. Never `mailId`, `user`, dupe fields, mail bodies, or `private/`.
 
 ```sh
 curl -s -H "Authorization: Bearer <YOUR_TOKEN>" \
@@ -103,6 +103,7 @@ Response: `{"items":[...],"nextCursor":"..."|null}`.
   "removeExtras": ["old extra"],
   "replacePrimary": false,
   "description": "Dinner with team",
+  "share": 0.25,
   "enrichedAt": 1793473680627,
   "requestId": "optional-client-id"
 }
@@ -120,7 +121,8 @@ Merge:
 - Always write `tags` and `tag = tags[0] ?? null` when tags change.
 - `removeExtras` without `tags` is allowed.
 - `description`: trimmed, max 280 (`422 description_too_long`, no silent truncate). `""` or `null` deletes the field.
-- `enrichedAt`: epoch ms integer, not before 2015, not more than 5 minutes in the future. If omitted when tags or description change, the server sets `now()`.
+- `share`: number from 0 to 1 (`422 invalid_share`). `1` or `null` resets to the full amount.
+- `enrichedAt`: epoch ms integer, not before 2015, not more than 5 minutes in the future. If omitted when tags, description or share change, the server sets `now()`.
 - Always `modifiedDate = now()`.
 - Never writes `cost`, `vendor`, `date`, `mailId`, `costType`, `type`, `user`, `operation`, or dupe fields.
 
@@ -131,7 +133,7 @@ curl -s -H "Authorization: Bearer <YOUR_TOKEN>" \
   -d '{"description":"Dinner with team"}'
 ```
 
-Response `200`: `{"id","tags","description","enrichedAt","modifiedDate","dropped":[]}`.
+Response `200`: `{"id","tags","description","share","enrichedAt","modifiedDate","dropped":[]}`.
 
 ### POST /expenses:batchUpdate
 
@@ -172,7 +174,7 @@ One structured log line per call: `{route, method, status, tokenLabel, items, ok
 | 409 | `primary_conflict`, `expense_deleted`, `idempotency_conflict` |
 | 413 | `payload_too_large` |
 | 415 | `unsupported_media_type` |
-| 422 | `unknown_field`, `empty_patch`, `invalid_id`, `invalid_tag`, `invalid_cursor`, `invalid_field`, `invalid_request_id`, `invalid_batch`, `duplicate_id`, `description_too_long`, `invalid_enriched_at`, `empty_tags`, `extras_need_primary` |
+| 422 | `unknown_field`, `empty_patch`, `invalid_id`, `invalid_tag`, `invalid_cursor`, `invalid_field`, `invalid_request_id`, `invalid_batch`, `duplicate_id`, `description_too_long`, `invalid_share`, `invalid_enriched_at`, `empty_tags`, `extras_need_primary` |
 | 429 | `rate_limited` |
 | 500 | `server_misconfigured` |
 | 503 | `owner_unavailable` |

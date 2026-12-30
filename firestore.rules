@@ -40,8 +40,14 @@ service cloud.firestore {
             || (data.paymentSource.last4 is string && data.paymentSource.last4.matches('^[0-9]{4}$'))));
     }
 
+    function validExpenseShare(data) {
+      return !('share' in data)
+        || (data.share is number && data.share >= 0 && data.share <= 1);
+    }
+
     function validExpense(data) {
-      return validExpenseTags(data) && validExpenseDescription(data) && validPaymentSource(data);
+      return validExpenseTags(data) && validExpenseDescription(data) && validPaymentSource(data)
+        && validExpenseShare(data);
     }
 
     match /users/{uid}/expense/{document} {
